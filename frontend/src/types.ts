@@ -957,3 +957,45 @@ export interface LiveSideBySideResponse {
   crashlab_compiler: LiveSideBySideSystemResult | null;
   carbon_synthesis: LiveSideBySideCarbonResult | null;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 1 Locked Contracts (backend/schemas/phase1.py)
+// ---------------------------------------------------------------------------
+
+export type IntakeImageMime = "image/png" | "image/jpeg" | "image/webp";
+
+export interface IntakeParseResponse {
+  intake_id: string;
+  parsed_at: string;
+  source_modality: "text" | "image" | "multimodal";
+  sanitized_text_preview: string | null;
+  issuer: string | null;
+  card_variant: string | null;
+  matched_product_id: string | null;
+  matched_document_id: string | null;
+  charge_type: ChargeType | null;
+  reported_amount_inr: string | null;
+  tax_included: boolean | null;
+  statement_date: string | null;
+  transaction_date: string | null;
+  payment_due_date: string | null;
+  outstanding_balance_inr: string | null;
+  transaction_amount_inr: string | null;
+  transaction_category: string | null;
+  is_dcc_transaction: boolean | null;
+  missing_fields: string[];
+  confidence_notes: string[];
+  pii_redacted_count: number;
+  pii_redacted_categories: string[];
+  requires_user_confirmation: true;
+  model_id: string;
+  api_version: string;
+  interaction_id: string;
+}
+
+export interface DossierExportRequest {
+  verification_id?: string | null;
+  verification?: ChargeVerificationResponse | null;
+  verification_request?: ChargeVerificationRequest | null;
+  recipient_label?: string;
+}

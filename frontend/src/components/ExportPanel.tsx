@@ -66,7 +66,7 @@ export function buildClarificationRequestText(result: ChargeVerificationResponse
 
   lines.push(
     "",
-    "Could you please share the exact fee slab, calculation breakdown, GST treatment, and applicable Schedule of Charges / MITC revision date used to compute this charge?",
+    "Could you please share the exact fee slab, calculation breakdown, GST treatment, and applicable Schedule of Charges / MITC revision date used to compute this entry?",
     "",
     "Thank you for your assistance.",
     "",
@@ -204,13 +204,13 @@ export function ExportPanel({ result }: { result: ChargeVerificationResponse }) 
     <Panel
       title={
         <span className="inline-flex items-center gap-2">
-          <Mail className="h-4 w-4 text-sky-400" />
+          <Mail className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
           Export &amp; Issuer Clarification Request
         </span>
       }
-      subtitle="Polite, evidence-grounded consumer inquiry draft — copy locally or export. Never auto-submits complaints and requires no login or email."
+      subtitle="Client-side export only — never auto-submits complaints and requires no login."
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <CopyButton
             text={clarificationText}
             label="Copy Clarification Draft"
@@ -219,42 +219,39 @@ export function ExportPanel({ result }: { result: ChargeVerificationResponse }) 
           <button
             type="button"
             onClick={handleDownloadJson}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] hover:border-sky-500/50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
           >
-            <FileCode2 className="h-3.5 w-3.5 text-sky-400" />
+            <FileCode2 className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
             JSON
           </button>
           <button
             type="button"
             onClick={handleDownloadMarkdown}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] hover:border-sky-500/50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
           >
-            <FileText className="h-3.5 w-3.5 text-emerald-400" />
+            <FileText className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
             Markdown
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500"
+            className="cta-primary inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors"
           >
             <Printer className="h-3.5 w-3.5" />
-            Print Report
+            Print
           </button>
         </div>
       }
     >
-      <div className="space-y-3">
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg border border-[#1C2940] bg-[#080C14] p-4 mono text-[11px] leading-relaxed text-[#CBD5E1]">
+      <div className="space-y-2.5">
+        <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
           {clarificationText}
         </pre>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
-          <span>
-            Review dates and INR amounts offline against your statement before sending through your
-            issuer&apos;s official support channel.
-          </span>
-          <span className="inline-flex items-center gap-1 text-[#94A3B8]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
+          <span>Review dates and INR amounts offline against your statement before sending.</span>
+          <span className="inline-flex items-center gap-1">
             <Download className="h-3 w-3" />
-            Client-side export only
+            Local draft
           </span>
         </div>
       </div>

@@ -196,10 +196,18 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    // Privacy notice is always visible
-    expect(screen.getByText(/Non-identifying inputs only/i)).toBeInTheDocument();
+    // Idle 3-step empty state & concise 1-line privacy caption are visible
+    expect(
+      screen.getByText(/Pick a verified case or upload an official MITC PDF/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Inspect exact Decimal math/i)).toBeInTheDocument();
+    expect(screen.getByText(/Verify against cropped PDF pixels/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No PAN, CVV, OTP, or bank logins required/i),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/All Verified Cases/i)).toBeInTheDocument();
 
-    // Trigger Hypothetical Demo Preset
+    // Trigger quick-load Case Toolbar preset chip
     await user.click(screen.getByRole("button", { name: /Late Fee Slab Mismatch/i }));
 
     await waitFor(() => {
@@ -299,7 +307,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Verify Charge Deterministically/i }));
+    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Credited Cashback / Benefit")).toBeInTheDocument();
@@ -363,7 +371,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Verify Charge Deterministically/i }));
+    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
 
     await waitFor(() => {
       expect(
@@ -421,7 +429,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Verify Charge Deterministically/i }));
+    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Insufficient Evidence")).toBeInTheDocument();
@@ -448,7 +456,195 @@ describe("ChargeVerifierView", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(/payment card number/i);
     expect(
-      screen.getByRole("button", { name: /Verify Charge Deterministically/i }),
+      screen.getByRole("button", { name: /Run Forensic Audit/i }),
     ).toBeDisabled();
+  });
+
+  it("renders the 3 canonical non-truncated quick-load case chips and All Verified Cases selector", () => {
+    const canonicalPresets: ChargeVerifierPreset[] = [
+      {
+        ...MOCK_PRESET,
+        preset_id: "official_hdfc_millennia_v2_online_cap_doc1",
+        label: "HDFC Millennia Online Cashback Cap (v2)",
+        request: { ...MOCK_PRESET.request, charge_type: "cashback_cap_exclusion" },
+      },
+      {
+        ...MOCK_PRESET,
+        preset_id: "official_hdfc_mitc_late_fee_doc2",
+        label: "HDFC Personal MITC Late Payment Fee Slab",
+      },
+      {
+        ...MOCK_PRESET,
+        preset_id: "official_icici_mitc_forex_doc3",
+        label: "ICICI Master MITC Historical Forex Abstain",
+      },
+      {
+        ...MOCK_PRESET,
+        preset_id: "official_sbi_kfs_cash_advance_doc4",
+        label: "SBI Card KFS Cash Advance Fee",
+      },
+    ];
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT]}
+        presets={canonicalPresets}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "HDFC Millennia Cashback" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "HDFC Late Fee Slab" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "ICICI Historical Abstain" }),
+    ).toBeInTheDocument();
+    const dropdown = screen.getByLabelText("All Verified Cases");
+    expect(dropdown).toBeInTheDocument();
+    expect(screen.getByText(/All 4 Verified Cases/i)).toBeInTheDocument();
+  });
+
+  it("parses redacted SMS via POST /api/charge-verifier/parse-intake, pre-fills fields, shows PII badge, and NEVER auto-executes audit", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/charge-verifier/parse-intake")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              intake_id: "intk_001",
+              parsed_at: "2026-12-29T03:00:00Z",
+              source_modality: "text",
+              sanitized_text_preview:
+                "Alert: Rs. 1,062.00 Late Payment Fee debited on SBI SimplyCLICK [REDACTED_ID]",
+              issuer: "SBI Card",
+              card_variant: "SimplyCLICK Credit Card",
+              matched_product_id: MOCK_PRODUCT.product_id,
+              matched_document_id: "doc_sbi_mitc_v2",
+              charge_type: "late_payment_fee",
+              reported_amount_inr: "1062.00",
+              tax_included: true,
+              statement_date: "2025-05-01",
+              transaction_date: "2025-05-15",
+              payment_due_date: "2025-05-10",
+              outstanding_balance_inr: "12500.00",
+              transaction_amount_inr: null,
+              transaction_category: null,
+              is_dcc_transaction: null,
+              missing_fields: ["payment_credit_date"],
+              confidence_notes: ["Extracted late payment fee and balance from redacted SMS."],
+              pii_redacted_count: 2,
+              pii_redacted_categories: ["phone", "otp_or_cvv"],
+              requires_user_confirmation: true,
+              model_id: "gemini-helium",
+              api_version: "v1",
+              interaction_id: "inter_intake_01",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT]}
+        presets={[]}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /Paste Redacted Bank SMS or Drop Charge Screenshot/i,
+      }),
+    );
+
+    const smsBox = screen.getByLabelText(/Bank SMS or Email Alert Text/i);
+    await user.click(smsBox);
+    await user.paste(
+      "Alert: Rs. 1,062.00 Late Payment Fee debited on 15-May-2025. Call 9876543210 OTP 123456",
+    );
+
+    await user.click(screen.getByRole("button", { name: /Extract & Pre-fill/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Auto-scrubbed 2 PII item\(s\) before AI/i),
+      ).toBeInTheDocument();
+    });
+
+    // Fields are pre-filled for explicit review
+    expect(screen.getByPlaceholderText("e.g. 1180.00")).toHaveValue("1062.00");
+    expect(screen.getByPlaceholderText("e.g. 12500.00")).toHaveValue("12500.00");
+    expect(screen.getByText(/Still needed: payment_credit_date/i)).toBeInTheDocument();
+
+    // Strictly verify parse-intake was called and /verify was NEVER auto-executed
+    const calledUrls = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(calledUrls).toContain("/api/charge-verifier/parse-intake");
+    expect(calledUrls.some((u) => u.includes("/api/charge-verifier/verify"))).toBe(false);
+  });
+
+  it("downloads Forensic Evidence Dossier PDF via POST /api/charge-verifier/export-dossier", async () => {
+    const user = userEvent.setup();
+    const createObjectURLSpy = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue("blob:http://localhost/dossier-test");
+    const revokeObjectURLSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const anchorClickSpy = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/charge-verifier/verify")) {
+        return Promise.resolve(
+          new Response(JSON.stringify(MOCK_DISCREPANCY_RESP), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+        );
+      }
+      if (url.includes("/api/charge-verifier/export-dossier")) {
+        return Promise.resolve(
+          new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), {
+            status: 200,
+            headers: {
+              "Content-Type": "application/pdf",
+              "Content-Disposition":
+                'attachment; filename="crashlab-forensic-dossier-ver_001.pdf"',
+            },
+          }),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT]}
+        presets={[MOCK_PRESET]}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Late Fee Slab Mismatch/i }));
+    const dossierBtn = await screen.findByRole("button", {
+      name: /Download Evidence Dossier \(PDF\)/i,
+    });
+
+    await user.click(dossierBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/charge-verifier/export-dossier",
+        expect.objectContaining({ method: "POST" }),
+      );
+      expect(createObjectURLSpy).toHaveBeenCalled();
+      expect(anchorClickSpy).toHaveBeenCalled();
+      expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:http://localhost/dossier-test");
+    });
   });
 });

@@ -57,6 +57,9 @@ type ViewMode = "explorer" | "acquire";
 
 const ZOOM_STEPS = [75, 100, 125, 150, 200];
 
+const INPUT_CLASS =
+  "mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)]";
+
 export function EvidenceExplorerView({
   documents,
   reports,
@@ -75,13 +78,11 @@ export function EvidenceExplorerView({
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("rules");
   const [highlightQuote, setHighlightQuote] = useState<string | null>(null);
 
-  // Acquisition state
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [discoveredLinks, setDiscoveredLinks] = useState<DiscoveredLink[]>([]);
 
-  // URL acquisition form
   const [url, setUrl] = useState("");
   const [issuer, setIssuer] = useState("ICICI Bank");
   const [productName, setProductName] = useState("");
@@ -90,13 +91,11 @@ export function EvidenceExplorerView({
   const [preferPlaywright, setPreferPlaywright] = useState(false);
   const [followFirstPdf, setFollowFirstPdf] = useState(true);
 
-  // Upload PDF form
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadIssuer, setUploadIssuer] = useState("SBI Card");
   const [uploadProduct, setUploadProduct] = useState("");
   const [uploadKind, setUploadKind] = useState("mitc");
 
-  // Sync external jump target
   useEffect(() => {
     if (jumpTarget?.documentId) {
       setViewMode("explorer");
@@ -110,7 +109,6 @@ export function EvidenceExplorerView({
     }
   }, [jumpTarget, onClearJumpTarget]);
 
-  // Default document selection
   useEffect(() => {
     if (!selectedDocId && documents.length > 0) {
       setSelectedDocId(documents[0].document_id);
@@ -127,7 +125,6 @@ export function EvidenceExplorerView({
     [reports, selectedDocId],
   );
 
-  // Load pages when document changes
   useEffect(() => {
     if (!selectedDocId) {
       setPages([]);
@@ -170,10 +167,7 @@ export function EvidenceExplorerView({
     [pages, activePageNum],
   );
 
-  const allDocTables = useMemo(
-    () => pages.flatMap((p) => p.tables),
-    [pages],
-  );
+  const allDocTables = useMemo(() => pages.flatMap((p) => p.tables), [pages]);
 
   async function handleAcquireSubmit(e: FormEvent) {
     e.preventDefault();
@@ -260,26 +254,17 @@ export function EvidenceExplorerView({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Top mode switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-[#F1F5F9]">
-            Evidence Explorer &amp; Acquisition
-          </h2>
-          <p className="text-xs text-[#94A3B8]">
-            Inspect SHA-256 content-addressed PDF pages, extracted fee tables, verbatim quotes, and
-            acquire official public issuer schedules.
-          </p>
-        </div>
-        <div className="inline-flex rounded-lg border border-[#24324A] bg-[#0F1624] p-1 no-print">
+    <div className="space-y-4">
+      {/* Compact Mode Switcher Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+        <div className="surface-card inline-flex rounded-lg border p-1">
           <button
             type="button"
             onClick={() => setViewMode("explorer")}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               viewMode === "explorer"
-                ? "bg-sky-500/20 text-sky-300 ring-1 ring-inset ring-sky-500/40"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "cta-primary"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <FileSearch className="h-3.5 w-3.5" />
@@ -290,8 +275,8 @@ export function EvidenceExplorerView({
             onClick={() => setViewMode("acquire")}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
               viewMode === "acquire"
-                ? "bg-sky-500/20 text-sky-300 ring-1 ring-inset ring-sky-500/40"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "cta-primary"
+                : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <GlobeLock className="h-3.5 w-3.5" />
@@ -300,50 +285,57 @@ export function EvidenceExplorerView({
         </div>
       </div>
 
-      {actionError && (
-        <ErrorAlert message={actionError} onDismiss={() => setActionError(null)} />
-      )}
+      {actionError && <ErrorAlert message={actionError} onDismiss={() => setActionError(null)} />}
       {actionNotice && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-4 py-3 text-xs text-emerald-200">
+        <div
+          style={{
+            backgroundColor: "var(--sem-emerald-bg)",
+            borderColor: "var(--sem-emerald-border)",
+            color: "var(--sem-emerald-ink)",
+          }}
+          className="rounded-lg border px-3.5 py-2.5 text-xs"
+        >
           {actionNotice}
         </div>
       )}
 
       {viewMode === "acquire" ? (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Panel
-            title="Acquire From Curated Official Issuer URL"
-            subtitle="HTTPS-only · DNS-pinned HTTPX · Playwright subresource allowlist · blocks private/metadata IPs"
+            title="Acquire Official Issuer URL"
+            subtitle="HTTPS-only · DNS-pinned HTTPX · Playwright allowlist · blocks private IPs"
           >
-            <form onSubmit={(e) => void handleAcquireSubmit(e)} className="space-y-4">
+            <form onSubmit={(e) => void handleAcquireSubmit(e)} className="space-y-3.5">
               <label className="block text-xs">
-                <span className="font-medium text-[#F1F5F9]">Official Public HTTPS URL</span>
+                <span className="font-medium text-[var(--ink-secondary)]">
+                  Official Public HTTPS URL
+                </span>
                 <input
                   required
                   type="url"
                   placeholder="https://www.sbicard.com/.../mitc.pdf"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9] placeholder-[#64748B] mono"
+                  className={`${INPUT_CLASS} mono`}
                 />
               </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Issuer</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">Issuer</span>
                   <input
                     required
                     value={issuer}
                     onChange={(e) => setIssuer(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9]"
+                    className={INPUT_CLASS}
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Document Kind</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">Document Kind</span>
                   <select
                     value={docKind}
                     onChange={(e) => setDocKind(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9]"
+                    className={INPUT_CLASS}
                   >
                     <option value="mitc">MITC</option>
                     <option value="kfs">Key Fact Statement (KFS)</option>
@@ -356,42 +348,42 @@ export function EvidenceExplorerView({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Product Name</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">Product Name</span>
                   <input
                     required
                     placeholder="e.g. Coral Credit Card"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9] placeholder-[#64748B]"
+                    className={INPUT_CLASS}
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Variant (optional)</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Variant (optional)
+                  </span>
                   <input
                     placeholder="e.g. Master MITC"
                     value={variant}
                     onChange={(e) => setVariant(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9] placeholder-[#64748B]"
+                    className={INPUT_CLASS}
                   />
                 </label>
               </div>
 
-              <div className="flex flex-wrap gap-4 text-xs text-[#94A3B8]">
+              <div className="flex flex-wrap gap-4 text-xs text-[var(--ink-secondary)]">
                 <label className="inline-flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={preferPlaywright}
                     onChange={(e) => setPreferPlaywright(e.target.checked)}
-                    className="rounded border-[#24324A] bg-[#162033] text-sky-500"
                   />
-                  Prefer Playwright (JS issuer portal)
+                  Prefer Playwright (JS portal)
                 </label>
                 <label className="inline-flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={followFirstPdf}
                     onChange={(e) => setFollowFirstPdf(e.target.checked)}
-                    className="rounded border-[#24324A] bg-[#162033] text-sky-500"
                   />
                   Follow first allowlisted PDF link
                 </label>
@@ -400,24 +392,24 @@ export function EvidenceExplorerView({
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-50"
+                className="cta-primary w-full rounded-md px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40"
               >
-                {busy ? "Acquiring & Inspecting..." : "Acquire & Validate Evidence"}
+                {busy ? "Acquiring & Inspecting…" : "Acquire & Validate Evidence"}
               </button>
             </form>
           </Panel>
 
           <Panel
-            title="Upload Public Contractual PDF (Fallback)"
-            subtitle="Max 15 MiB · 60 pages · rejects encrypted PDFs, /JavaScript, and /Launch actions · never upload personal statements"
+            title="Upload Public Contractual PDF"
+            subtitle="Max 15 MiB · 60 pages · rejects encrypted PDFs, /JavaScript, and /Launch actions"
           >
-            <form onSubmit={(e) => void handleUploadSubmit(e)} className="space-y-4">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#24324A] bg-[#162033]/60 px-4 py-6 text-center text-xs transition-colors hover:border-sky-500/50 hover:bg-[#162033]">
-                <Upload className="mb-2 h-5 w-5 text-sky-400" />
-                <span className="font-medium text-[#F1F5F9]">
-                  {uploadFile ? uploadFile.name : "Choose public MITC / KFS / revision notice PDF"}
+            <form onSubmit={(e) => void handleUploadSubmit(e)} className="space-y-3.5">
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-inset)] px-4 py-6 text-center text-xs transition-colors hover:border-[var(--border-strong)]">
+                <Upload className="mb-2 h-5 w-5 text-[var(--ink-secondary)]" />
+                <span className="font-medium text-[var(--ink-primary)]">
+                  {uploadFile ? uploadFile.name : "Choose public MITC / KFS / revision PDF"}
                 </span>
-                <span className="mt-1 text-[11px] text-[#64748B]">
+                <span className="mt-1 text-[11px] text-[var(--ink-muted)]">
                   Public issuer contracts only — never upload personal billing statements
                 </span>
                 <input
@@ -430,20 +422,20 @@ export function EvidenceExplorerView({
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Issuer</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">Issuer</span>
                   <input
                     required
                     value={uploadIssuer}
                     onChange={(e) => setUploadIssuer(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9]"
+                    className={INPUT_CLASS}
                   />
                 </label>
                 <label className="block text-xs">
-                  <span className="font-medium text-[#F1F5F9]">Document Kind</span>
+                  <span className="font-medium text-[var(--ink-secondary)]">Document Kind</span>
                   <select
                     value={uploadKind}
                     onChange={(e) => setUploadKind(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9]"
+                    className={INPUT_CLASS}
                   >
                     <option value="mitc">MITC</option>
                     <option value="kfs">Key Fact Statement (KFS)</option>
@@ -455,22 +447,22 @@ export function EvidenceExplorerView({
               </div>
 
               <label className="block text-xs">
-                <span className="font-medium text-[#F1F5F9]">Product Name</span>
+                <span className="font-medium text-[var(--ink-secondary)]">Product Name</span>
                 <input
                   required
                   placeholder="e.g. SimplyCLICK Credit Card"
                   value={uploadProduct}
                   onChange={(e) => setUploadProduct(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9] placeholder-[#64748B]"
+                  className={INPUT_CLASS}
                 />
               </label>
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-500 disabled:opacity-50"
+                className="cta-primary w-full rounded-md px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40"
               >
-                {busy ? "Validating & Rendering PDF..." : "Validate, Render & Register PDF"}
+                {busy ? "Validating & Rendering PDF…" : "Validate, Render & Register PDF"}
               </button>
             </form>
           </Panel>
@@ -480,21 +472,21 @@ export function EvidenceExplorerView({
               title={`Discovered Candidate PDF Links (${discoveredLinks.length})`}
               className="lg:col-span-2"
             >
-              <div className="max-h-64 divide-y divide-[#1C2940] overflow-y-auto text-xs">
+              <div className="max-h-64 divide-y divide-[var(--border-hairline)] overflow-y-auto text-xs">
                 {discoveredLinks.map((lnk) => (
                   <div
                     key={lnk.url}
-                    className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                    className="flex flex-wrap items-center justify-between gap-3 py-2"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium text-[#F1F5F9]">
+                      <div className="truncate font-medium text-[var(--ink-primary)]">
                         {lnk.link_text || "(no anchor text)"}
                       </div>
                       <a
                         href={lnk.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 truncate mono text-[11px] text-sky-400 hover:underline"
+                        className="inline-flex items-center gap-1 truncate mono text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:underline"
                       >
                         {lnk.url}
                         <ExternalLink className="h-3 w-3 shrink-0" />
@@ -507,7 +499,7 @@ export function EvidenceExplorerView({
                       <button
                         type="button"
                         onClick={() => setUrl(lnk.url)}
-                        className="rounded-md border border-[#24324A] bg-[#162033] px-2.5 py-1 text-[11px] text-[#F1F5F9] hover:border-sky-500/50"
+                        className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                       >
                         Use URL
                       </button>
@@ -520,27 +512,24 @@ export function EvidenceExplorerView({
         </div>
       ) : documents.length === 0 ? (
         <EmptyState
-          icon={<FileSearch className="h-8 w-8" />}
+          icon={<FileSearch className="h-7 w-7" />}
           title="No Contractual Documents Registered"
-          description="Acquire an official public issuer MITC/KFS URL or upload a public contractual PDF to inspect rendered pages, extracted fee tables, and verified rules."
+          description="Acquire an official public issuer MITC/KFS URL or upload a public contractual PDF to inspect rendered pages and verified rules."
           action={
             <button
               type="button"
               onClick={() => setViewMode("acquire")}
-              className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
+              className="cta-primary rounded-md px-4 py-2 text-xs font-semibold transition-colors"
             >
               Acquire or Upload PDF
             </button>
           }
         />
       ) : (
-        <div className="space-y-5">
-          {/* Registered Document Selector Bar */}
-          <Panel
-            title="Registered Contract Vault"
-            subtitle="Select a SHA-256 content-addressed contractual document to inspect original rendered PDF pages and evidence provenance"
-          >
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-4">
+          {/* Registered Contract Vault */}
+          <Panel title="Registered Contract Vault">
+            <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-4">
               {documents.map((doc) => {
                 const active = doc.document_id === selectedDocId;
                 const repCount = reports.filter((r) => r.document_id === doc.document_id).length;
@@ -553,32 +542,41 @@ export function EvidenceExplorerView({
                       setActivePageNum(1);
                       setHighlightQuote(null);
                     }}
-                    className={`flex min-w-0 flex-col items-start rounded-lg border p-3.5 text-left transition-colors ${
+                    className={`flex min-w-0 flex-col items-start rounded-md border p-3 text-left transition-colors ${
                       active
-                        ? "border-sky-500/70 bg-sky-950/25 ring-1 ring-inset ring-sky-500/30"
-                        : "border-[#24324A] bg-[#162033]/50 hover:border-[#33486B] hover:bg-[#162033]"
+                        ? "border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+                        : "border-[var(--border-hairline)] bg-[var(--bg-inset)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]"
                     }`}
                   >
                     <div className="flex w-full items-start justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#F1F5F9]">{doc.issuer}</span>
+                      <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                        {doc.issuer}
+                      </span>
                       <div className="flex shrink-0 items-center gap-1">
                         {repCount > 0 && (
-                          <span className="rounded bg-emerald-950/70 px-1.5 py-0.5 mono text-[10px] text-emerald-300 ring-1 ring-inset ring-emerald-500/30">
+                          <span
+                            style={{
+                              backgroundColor: "var(--sem-emerald-bg)",
+                              color: "var(--sem-emerald-ink)",
+                              borderColor: "var(--sem-emerald-border)",
+                            }}
+                            className="rounded border px-1.5 py-0.5 mono text-[10px]"
+                          >
                             {repCount} compiled
                           </span>
                         )}
-                        <span className="rounded bg-[#080C14] px-1.5 py-0.5 mono text-[10px] text-sky-300">
+                        <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 mono text-[10px] text-[var(--ink-secondary)]">
                           {doc.document_kind}
                         </span>
                       </div>
                     </div>
-                    <div className="mt-0.5 line-clamp-1 w-full text-xs text-[#94A3B8]">
+                    <div className="mt-0.5 line-clamp-1 w-full text-xs text-[var(--ink-secondary)]">
                       {doc.product_name}
                       {doc.variant ? ` · ${doc.variant}` : ""}
                     </div>
-                    <div className="mt-2.5 flex w-full flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] tabular-nums">
+                    <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-2 mono text-[10px] text-[var(--ink-muted)] tabular-nums">
                       <span>{doc.page_count} pages</span>
-                      <span className="mono">{shortHash(doc.document_sha256, 10)}</span>
+                      <span>{shortHash(doc.document_sha256, 10)}</span>
                     </div>
                   </button>
                 );
@@ -586,7 +584,7 @@ export function EvidenceExplorerView({
             </div>
           </Panel>
 
-          {/* Selected Document Metadata + Provenance */}
+          {/* Selected Document Metadata */}
           {selectedDoc && (
             <Panel
               title={
@@ -594,12 +592,10 @@ export function EvidenceExplorerView({
                   <span>
                     {selectedDoc.issuer} — {selectedDoc.product_name}
                   </span>
-                  {selectedDoc.variant && (
-                    <Badge tone="slate">{selectedDoc.variant}</Badge>
-                  )}
+                  {selectedDoc.variant && <Badge tone="neutral">{selectedDoc.variant}</Badge>}
                 </span>
               }
-              subtitle={`Document ID: ${selectedDoc.document_id}`}
+              subtitle={selectedDoc.document_id}
               actions={
                 <div className="flex flex-wrap items-center gap-2">
                   {selectedDoc.source_url && (
@@ -607,31 +603,34 @@ export function EvidenceExplorerView({
                       href={selectedDoc.source_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-xs font-medium text-sky-300 hover:border-sky-500/50"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                     >
                       Official Source
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleExtractLive(selectedDoc.document_id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+                    className="cta-primary inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40"
                   >
                     <Cpu className="h-3.5 w-3.5" />
-                    {busy ? "Extracting..." : "Run Gemini Extraction"}
+                    {busy ? "Extracting…" : "Run Gemini Extraction"}
                   </button>
                 </div>
               }
             >
-              <div className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-lg border border-[#1C2940] bg-[#162033]/50 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="grid gap-2.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                     SHA-256 Digest
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2">
-                    <span className="truncate mono text-[11px] text-[#F1F5F9]" title={selectedDoc.document_sha256}>
+                    <span
+                      className="truncate mono text-[11px] text-[var(--ink-primary)]"
+                      title={selectedDoc.document_sha256}
+                    >
                       {shortHash(selectedDoc.document_sha256, 16)}
                     </span>
                     <CopyButton
@@ -642,64 +641,51 @@ export function EvidenceExplorerView({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1C2940] bg-[#162033]/50 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    Acquisition &amp; Retrieval (UTC)
+                <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                    Retrieval (UTC)
                   </div>
-                  <div className="mt-1 font-medium text-[#F1F5F9]">
+                  <div className="mt-1 font-medium text-[var(--ink-primary)]">
                     {formatHumanLabel(selectedDoc.acquisition_method)}
                   </div>
-                  <div className="mt-0.5 mono text-[11px] text-[#94A3B8] tabular-nums">
+                  <div className="mt-0.5 mono text-[10px] text-[var(--ink-muted)] tabular-nums">
                     {formatDateShort(selectedDoc.retrieved_at)}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1C2940] bg-[#162033]/50 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                     Effective Period
                   </div>
-                  <div className="mt-1 mono text-[11px] text-[#F1F5F9] tabular-nums">
+                  <div className="mt-1 mono text-[11px] text-[var(--ink-primary)] tabular-nums">
                     {selectedDoc.effective_from ?? "Unestablished"} →{" "}
-                    {selectedDoc.effective_until ?? "Open / Current"}
+                    {selectedDoc.effective_until ?? "Open"}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#94A3B8]">
-                    Provenance: <span className="mono">{selectedDoc.provenance}</span>
+                  <div className="mt-0.5 mono text-[10px] text-[var(--ink-muted)]">
+                    {selectedDoc.provenance}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#1C2940] bg-[#162033]/50 p-3">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
-                    PDF Security Inspection
+                <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5">
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                    PDF Security
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[#F1F5F9]">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    <span className="tabular-nums">
+                  <div className="mt-1 flex items-center gap-1.5 text-[var(--ink-primary)] mono tabular-nums">
+                    <ShieldCheck
+                      style={{ color: "var(--sem-emerald-ink)" }}
+                      className="h-3.5 w-3.5"
+                    />
+                    <span>
                       {(selectedDoc.security_summary.file_size_bytes / 1024).toFixed(0)} KiB ·{" "}
                       {selectedDoc.page_count}p
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#94A3B8]">
+                  <div className="mt-0.5 text-[10px] text-[var(--ink-muted)]">
                     JS: {selectedDoc.security_summary.has_javascript ? "detected" : "none"} ·
                     Injection flags: {selectedDoc.security_summary.prompt_injection_signals.length}
                   </div>
                 </div>
               </div>
-
-              {selectedDoc.source_url && (
-                <div className="mt-3 rounded-lg border border-[#1C2940] bg-[#080C14]/70 px-3 py-2 text-[11px]">
-                  <span className="font-semibold uppercase tracking-wider text-[#64748B]">
-                    Source URL:{" "}
-                  </span>
-                  <a
-                    href={selectedDoc.source_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="break-all mono text-sky-400 hover:underline"
-                  >
-                    {selectedDoc.source_url}
-                  </a>
-                </div>
-              )}
             </Panel>
           )}
 
@@ -707,29 +693,29 @@ export function EvidenceExplorerView({
 
           {/* Split Pane: Rendered PDF Image Viewer + Structured Inspector */}
           {selectedDoc && (
-            <div className="grid gap-5 xl:grid-cols-12">
-              {/* Left: PDF Page Image Viewer */}
+            <div className="grid gap-4 xl:grid-cols-12">
+              {/* Left: PDF Page Viewer */}
               <Panel
                 className="xl:col-span-6"
                 title={
                   <span className="inline-flex items-center gap-2">
-                    <ImageIcon className="h-4 w-4 text-sky-400" />
+                    <ImageIcon className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                     Original Rendered PDF Page
                   </span>
                 }
                 subtitle={`Page ${activePageNum} of ${selectedDoc.page_count} · Zoom ${zoom}%`}
                 actions={
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
                     <button
                       type="button"
                       aria-label="Previous page"
                       disabled={activePageNum <= 1}
                       onClick={() => setActivePageNum((p) => Math.max(1, p - 1))}
-                      className="rounded-md border border-[#24324A] bg-[#162033] p-1.5 text-[#F1F5F9] hover:border-sky-500/50 disabled:opacity-40"
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1 text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <label className="inline-flex items-center gap-1 text-xs text-[#94A3B8]">
+                    <label className="inline-flex items-center gap-1 text-xs text-[var(--ink-secondary)]">
                       <span className="sr-only">Page number</span>
                       <input
                         type="number"
@@ -742,9 +728,9 @@ export function EvidenceExplorerView({
                             setActivePageNum(val);
                           }
                         }}
-                        className="w-14 rounded-md border border-[#24324A] bg-[#162033] px-2 py-1 text-center text-xs text-[#F1F5F9] tabular-nums"
+                        className="w-12 rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-center mono text-xs text-[var(--ink-primary)] tabular-nums"
                       />
-                      <span className="tabular-nums">/ {selectedDoc.page_count}</span>
+                      <span className="mono tabular-nums">/ {selectedDoc.page_count}</span>
                     </label>
                     <button
                       type="button"
@@ -753,21 +739,21 @@ export function EvidenceExplorerView({
                       onClick={() =>
                         setActivePageNum((p) => Math.min(selectedDoc.page_count, p + 1))
                       }
-                      className="rounded-md border border-[#24324A] bg-[#162033] p-1.5 text-[#F1F5F9] hover:border-sky-500/50 disabled:opacity-40"
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1 text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
-                    <span className="mx-1 h-4 w-px bg-[#24324A]" />
+                    <span className="mx-1 h-4 w-px bg-[var(--border-hairline)]" />
                     <button
                       type="button"
                       aria-label="Zoom out"
                       disabled={zoom <= ZOOM_STEPS[0]}
                       onClick={() => stepZoom(-1)}
-                      className="rounded-md border border-[#24324A] bg-[#162033] p-1.5 text-[#F1F5F9] hover:border-sky-500/50 disabled:opacity-40"
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1 text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
                     >
                       <ZoomOut className="h-3.5 w-3.5" />
                     </button>
-                    <span className="w-10 text-center mono text-[11px] text-[#94A3B8] tabular-nums">
+                    <span className="w-10 text-center mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
                       {zoom}%
                     </span>
                     <button
@@ -775,7 +761,7 @@ export function EvidenceExplorerView({
                       aria-label="Zoom in"
                       disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}
                       onClick={() => stepZoom(1)}
-                      className="rounded-md border border-[#24324A] bg-[#162033] p-1.5 text-[#F1F5F9] hover:border-sky-500/50 disabled:opacity-40"
+                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-1 text-[var(--ink-primary)] hover:border-[var(--border-strong)] disabled:opacity-40"
                     >
                       <ZoomIn className="h-3.5 w-3.5" />
                     </button>
@@ -783,52 +769,53 @@ export function EvidenceExplorerView({
                 }
               >
                 {highlightQuote && (
-                  <div className="mb-3 rounded-lg border border-sky-500/30 bg-sky-950/30 px-3 py-2 text-xs text-sky-200">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-sky-400">
-                      Referenced Evidence Quote (Page {activePageNum})
+                  <div className="mb-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs text-[var(--ink-primary)]">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                      Referenced Quote (Page {activePageNum})
                     </div>
-                    <p className="mt-1 mono text-[11px] leading-relaxed">“{highlightQuote}”</p>
+                    <p className="mt-1 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                      “{highlightQuote}”
+                    </p>
                   </div>
                 )}
 
-                <div className="max-h-[680px] overflow-auto rounded-lg border border-[#1C2940] bg-[#080C14] p-3">
+                <div className="max-h-[680px] overflow-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3">
                   {pagesLoading ? (
-                    <div className="flex h-96 items-center justify-center text-xs text-[#94A3B8]">
+                    <div className="flex h-96 items-center justify-center text-xs text-[var(--ink-secondary)]">
                       Loading rendered page evidence…
                     </div>
                   ) : imageError ? (
-                    <div className="flex h-80 flex-col items-center justify-center px-6 text-center text-xs text-[#94A3B8]">
-                      <ImageIcon className="mb-2 h-8 w-8 text-[#64748B]" />
-                      <p className="font-medium text-[#F1F5F9]">
+                    <div className="flex h-80 flex-col items-center justify-center px-6 text-center text-xs text-[var(--ink-secondary)]">
+                      <ImageIcon className="mb-2 h-7 w-7 text-[var(--ink-muted)]" />
+                      <p className="font-medium text-[var(--ink-primary)]">
                         Rendered PNG unavailable for Page {activePageNum}
                       </p>
                       <p className="mt-1 max-w-sm text-[11px]">
-                        This document record may be a verified structured reference or rendered
-                        images are not stored for this page. Inspect the extracted text layer and
-                        verified quotes on the right.
+                        Inspect the extracted text layer and verified quotes on the right.
                       </p>
                     </div>
                   ) : (
                     <div className="flex justify-center">
-                      <img
-                        src={getPageImageUrl(selectedDoc.document_id, activePageNum)}
-                        alt={`${selectedDoc.issuer} ${selectedDoc.product_name} PDF page ${activePageNum}`}
-                        onError={() => setImageError(true)}
-                        style={{ width: `${zoom}%`, maxWidth: "none" }}
-                        className="rounded border border-[#24324A] bg-white shadow-lg"
-                      />
+                      <div className="rounded-md border border-zinc-200 bg-white p-2 shadow-sm">
+                        <img
+                          src={getPageImageUrl(selectedDoc.document_id, activePageNum)}
+                          alt={`${selectedDoc.issuer} ${selectedDoc.product_name} PDF page ${activePageNum}`}
+                          onError={() => setImageError(true)}
+                          style={{ width: `${zoom}%`, maxWidth: "none" }}
+                          className="block"
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
               </Panel>
 
-              {/* Right: Quotes, Extracted Tables, and Page Text Layer */}
+              {/* Right: Rules & Quotes, Tables, Page Text */}
               <Panel
                 className="xl:col-span-6"
                 title="Forensic Evidence Inspector"
-                subtitle="Verbatim contractual quotations, structured PDF fee tables, and raw page text"
                 actions={
-                  <div className="inline-flex rounded-lg border border-[#24324A] bg-[#080C14] p-0.5 text-xs">
+                  <div className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-0.5 text-xs">
                     {(
                       [
                         { id: "rules", label: "Rules & Quotes", icon: Layers },
@@ -847,13 +834,13 @@ export function EvidenceExplorerView({
                           key={t.id}
                           type="button"
                           onClick={() => setInspectorTab(t.id)}
-                          className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
                             active
-                              ? "bg-[#162033] text-sky-300"
-                              : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                              ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                              : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
                           }`}
                         >
-                          <Icon className="h-3.5 w-3.5" />
+                          <Icon className="h-3 w-3" />
                           {t.label}
                         </button>
                       );
@@ -861,7 +848,7 @@ export function EvidenceExplorerView({
                   </div>
                 }
               >
-                <div className="max-h-[680px] space-y-4 overflow-y-auto pr-1">
+                <div className="max-h-[680px] space-y-3 overflow-y-auto pr-1">
                   {inspectorTab === "rules" && (
                     <>
                       {docReports.length === 0 ? (
@@ -873,24 +860,24 @@ export function EvidenceExplorerView({
                         docReports.map((report) => (
                           <div
                             key={report.report_id}
-                            className="space-y-3 rounded-lg border border-[#24324A] bg-[#162033]/40 p-3.5"
+                            className="space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3"
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C2940] pb-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <span className="mono text-xs font-semibold text-[#F1F5F9]">
+                                  <span className="mono text-xs font-semibold text-[var(--ink-primary)]">
                                     {report.report_id}
                                   </span>
-                                  <Badge tone={report.is_mock_or_fixture ? "amber" : "sky"}>
+                                  <Badge tone={report.is_mock_or_fixture ? "amber" : "neutral"}>
                                     {report.origin}
                                   </Badge>
                                 </div>
-                                <div className="mt-0.5 mono text-[11px] text-[#94A3B8]">
-                                  Model: {report.model_id ?? "reference_fixture"} ·{" "}
+                                <div className="mt-0.5 mono text-[10px] text-[var(--ink-muted)] tabular-nums">
+                                  {report.model_id ?? "reference"} ·{" "}
                                   {formatDateShort(report.compiled_at)}
                                 </div>
                               </div>
-                              <div className="flex gap-1.5 text-[11px] tabular-nums">
+                              <div className="flex gap-1.5 text-[11px] mono tabular-nums">
                                 <Badge tone="emerald">
                                   Verified: {report.summary_counts.verified_textual_structural ?? 0}
                                 </Badge>
@@ -931,101 +918,106 @@ export function EvidenceExplorerView({
                                 vr.compiled_rule_schema ?? vr.rule?.parameters ?? null;
 
                               return (
-                              <div
-                                key={vr.raw_rule_id}
-                                className="space-y-2.5 rounded-lg border border-[#24324A] bg-[#0F1624] p-3 text-xs"
-                              >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <span className="mono font-semibold text-[#F1F5F9]">
-                                      {vr.raw_rule_id}
-                                    </span>
-                                    <Badge tone="slate">{vr.rule_type}</Badge>
-                                  </div>
-                                  <VerificationStatusBadge status={vr.verification_status} />
-                                </div>
-
-                                {vr.rule?.summary && (
-                                  <p className="text-xs text-[#94A3B8]">{vr.rule.summary}</p>
-                                )}
-
-                                {ruleCropUrl && (
-                                  <CroppedEvidenceImage
-                                    src={ruleCropUrl}
-                                    alt={`Cropped PDF evidence for ${vr.raw_rule_id} on page ${ruleCropPage}`}
-                                    pageNumber={ruleCropPage}
-                                    bbox={vr.quote_bbox}
-                                    matchStrategy={vr.match_strategy}
-                                    isApproximateMatch={vr.is_approximate_match}
-                                    compact
-                                    onClick={() => {
-                                      setActivePageNum(ruleCropPage);
-                                      setHighlightQuote(primaryCit?.source_quote ?? null);
-                                    }}
-                                  />
-                                )}
-
-                                {compiledSchemaPayload && (
-                                  <details className="rounded border border-[#1C2940] bg-[#080C14]/60 px-2.5 py-1.5">
-                                    <summary className="cursor-pointer text-[11px] font-medium text-emerald-400 hover:underline">
-                                      Compiled Pydantic Rule Schema (JSON)
-                                    </summary>
-                                    <pre className="mt-1.5 max-h-48 overflow-auto mono text-[10px] text-[#CBD5E1]">
-                                      {JSON.stringify(compiledSchemaPayload, null, 2)}
-                                    </pre>
-                                  </details>
-                                )}
-
-                                {vr.raw_extracted_rule_json && (
-                                  <details className="rounded border border-[#1C2940] bg-[#080C14]/60 px-2.5 py-1.5">
-                                    <summary className="cursor-pointer text-[11px] font-medium text-indigo-300 hover:underline">
-                                      Raw Extracted Gemini Rule JSON
-                                    </summary>
-                                    <pre className="mt-1.5 max-h-48 overflow-auto mono text-[10px] text-[#CBD5E1]">
-                                      {JSON.stringify(vr.raw_extracted_rule_json, null, 2)}
-                                    </pre>
-                                  </details>
-                                )}
-
-                                {vr.rule?.citations?.map((cit, i) => (
-                                  <div
-                                    key={`${cit.evidence_id}-${i}`}
-                                    className="rounded-md border border-[#1C2940] bg-[#080C14]/80 p-2.5"
-                                  >
-                                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                                      <span className="mono text-[#64748B]">
-                                        {cit.evidence_id}
+                                <div
+                                  key={vr.raw_rule_id}
+                                  className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="mono font-medium text-[var(--ink-primary)]">
+                                        {vr.raw_rule_id}
                                       </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setActivePageNum(cit.page_number);
-                                          setHighlightQuote(cit.source_quote);
-                                        }}
-                                        className="rounded bg-sky-500/15 px-2 py-0.5 font-medium text-sky-300 hover:bg-sky-500/25 tabular-nums"
-                                      >
-                                        Jump to Page {cit.page_number}
-                                      </button>
+                                      <Badge tone="neutral">{vr.rule_type}</Badge>
                                     </div>
-                                    <blockquote className="mt-1.5 border-l-2 border-sky-500/50 pl-2.5 mono text-[11px] leading-relaxed text-[#F1F5F9]">
-                                      “{cit.source_quote}”
-                                    </blockquote>
+                                    <VerificationStatusBadge status={vr.verification_status} />
                                   </div>
-                                ))}
 
-                                {vr.issues.length > 0 && (
-                                  <ul className="space-y-1 border-t border-[#1C2940] pt-2 text-[11px] text-amber-300">
-                                    {vr.issues.map((iss, idx) => (
-                                      <li key={idx}>
-                                        <span className="mono font-semibold uppercase">
-                                          [{iss.severity}:{iss.code}]
-                                        </span>{" "}
-                                        {iss.message}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                )}
-                              </div>
+                                  {vr.rule?.summary && (
+                                    <p className="text-xs text-[var(--ink-secondary)]">
+                                      {vr.rule.summary}
+                                    </p>
+                                  )}
+
+                                  {ruleCropUrl && (
+                                    <CroppedEvidenceImage
+                                      src={ruleCropUrl}
+                                      alt={`Cropped PDF evidence for ${vr.raw_rule_id} on page ${ruleCropPage}`}
+                                      pageNumber={ruleCropPage}
+                                      bbox={vr.quote_bbox}
+                                      matchStrategy={vr.match_strategy}
+                                      isApproximateMatch={vr.is_approximate_match}
+                                      compact
+                                      onClick={() => {
+                                        setActivePageNum(ruleCropPage);
+                                        setHighlightQuote(primaryCit?.source_quote ?? null);
+                                      }}
+                                    />
+                                  )}
+
+                                  {compiledSchemaPayload && (
+                                    <details className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5">
+                                      <summary className="cursor-pointer text-[11px] font-medium text-[var(--ink-primary)] hover:underline">
+                                        Compiled Pydantic Rule Schema (JSON)
+                                      </summary>
+                                      <pre className="mt-1.5 max-h-48 overflow-auto mono text-[10px] text-[var(--ink-secondary)]">
+                                        {JSON.stringify(compiledSchemaPayload, null, 2)}
+                                      </pre>
+                                    </details>
+                                  )}
+
+                                  {vr.raw_extracted_rule_json && (
+                                    <details className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-2.5 py-1.5">
+                                      <summary className="cursor-pointer text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
+                                        Raw Extracted Gemini Rule JSON
+                                      </summary>
+                                      <pre className="mt-1.5 max-h-48 overflow-auto mono text-[10px] text-[var(--ink-secondary)]">
+                                        {JSON.stringify(vr.raw_extracted_rule_json, null, 2)}
+                                      </pre>
+                                    </details>
+                                  )}
+
+                                  {vr.rule?.citations?.map((cit, i) => (
+                                    <div
+                                      key={`${cit.evidence_id}-${i}`}
+                                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-2.5"
+                                    >
+                                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                                        <span className="mono text-[var(--ink-muted)]">
+                                          {cit.evidence_id}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setActivePageNum(cit.page_number);
+                                            setHighlightQuote(cit.source_quote);
+                                          }}
+                                          className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-0.5 font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] tabular-nums"
+                                        >
+                                          Jump to Page {cit.page_number}
+                                        </button>
+                                      </div>
+                                      <blockquote className="mt-1.5 border-l-2 border-[var(--border-strong)] pl-2.5 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                                        “{cit.source_quote}”
+                                      </blockquote>
+                                    </div>
+                                  ))}
+
+                                  {vr.issues.length > 0 && (
+                                    <ul
+                                      style={{ color: "var(--sem-amber-ink)" }}
+                                      className="space-y-1 border-t border-[var(--border-hairline)] pt-2 text-[11px]"
+                                    >
+                                      {vr.issues.map((iss, idx) => (
+                                        <li key={idx}>
+                                          <span className="mono font-semibold uppercase">
+                                            [{iss.severity}:{iss.code}]
+                                          </span>{" "}
+                                          {iss.message}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </div>
                               );
                             })}
                           </div>
@@ -1042,7 +1034,7 @@ export function EvidenceExplorerView({
                           title={`No Extracted Tables on Page ${activePageNum}`}
                           description={
                             allDocTables.length > 0
-                              ? `This document has ${allDocTables.length} extracted fee tables across other pages. Use the page switcher or click a page below.`
+                              ? `This document has ${allDocTables.length} extracted fee tables across other pages.`
                               : "No structured PDF tables were detected by pdfplumber in this document."
                           }
                           action={
@@ -1055,7 +1047,7 @@ export function EvidenceExplorerView({
                                       key={pg}
                                       type="button"
                                       onClick={() => setActivePageNum(pg)}
-                                      className="rounded-md border border-[#24324A] bg-[#162033] px-2.5 py-1 text-xs text-sky-300 hover:border-sky-500/50 tabular-nums"
+                                      className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 mono text-xs text-[var(--ink-primary)] hover:border-[var(--border-strong)] tabular-nums"
                                     >
                                       Page {pg}
                                     </button>
@@ -1075,13 +1067,13 @@ export function EvidenceExplorerView({
                           return (
                             <div
                               key={tbl.table_id}
-                              className="space-y-2.5 overflow-hidden rounded-lg border border-[#24324A] bg-[#080C14] p-3"
+                              className="space-y-2.5 overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3"
                             >
                               <div className="flex items-center justify-between text-[11px]">
-                                <span className="mono font-semibold text-[#F1F5F9]">
+                                <span className="mono font-semibold text-[var(--ink-primary)]">
                                   {tbl.table_id}
                                 </span>
-                                <span className="text-[#94A3B8] tabular-nums">
+                                <span className="mono text-[var(--ink-muted)] tabular-nums">
                                   Page {tbl.page_number} · {tbl.rows.length} rows
                                 </span>
                               </div>
@@ -1092,26 +1084,29 @@ export function EvidenceExplorerView({
                                 bbox={tbl.bbox}
                                 compact
                               />
-                              <div className="overflow-x-auto rounded border border-[#1C2940]">
+                              <div className="overflow-x-auto rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
                                 <table className="w-full text-left text-xs">
                                   {tbl.headers.length > 0 && (
                                     <thead>
-                                      <tr className="border-b border-[#24324A] bg-[#0F1624] text-[11px] text-[#94A3B8]">
+                                      <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] text-[11px] text-[var(--ink-secondary)]">
                                         {tbl.headers.map((h, i) => (
-                                          <th key={i} className="px-3 py-2 font-semibold">
+                                          <th key={i} className="px-3 py-2 font-medium">
                                             {h || `Col ${i + 1}`}
                                           </th>
                                         ))}
                                       </tr>
                                     </thead>
                                   )}
-                                  <tbody className="divide-y divide-[#1C2940]">
+                                  <tbody className="divide-y divide-[var(--border-subtle)]">
                                     {tbl.rows.map((row, rIdx) => (
-                                      <tr key={rIdx} className="hover:bg-[#162033]/40">
+                                      <tr
+                                        key={rIdx}
+                                        className="hover:bg-[var(--bg-elevated)]"
+                                      >
                                         {row.map((cell, cIdx) => (
                                           <td
                                             key={cIdx}
-                                            className="px-3 py-2 align-top text-[#F1F5F9] tabular-nums"
+                                            className="px-3 py-2 align-top text-[var(--ink-primary)] tabular-nums"
                                           >
                                             {cell}
                                           </td>
@@ -1130,16 +1125,14 @@ export function EvidenceExplorerView({
 
                   {inspectorTab === "text" && (
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
-                        <span className="mono">
-                          {currentPage?.evidence_id ?? "No page selected"}
-                        </span>
-                        <span className="tabular-nums">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                        <span className="mono">{currentPage?.evidence_id ?? "No page"}</span>
+                        <span className="mono tabular-nums">
                           {currentPage?.char_count ?? 0} chars · text layer:{" "}
                           {currentPage?.has_text_layer ? "yes" : "no"}
                         </span>
                       </div>
-                      <pre className="whitespace-pre-wrap rounded-lg border border-[#1C2940] bg-[#080C14] p-3.5 mono text-[11px] leading-relaxed text-[#CBD5E1]">
+                      <pre className="whitespace-pre-wrap rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
                         {currentPage?.text || "(No extracted text on this page.)"}
                       </pre>
                     </div>

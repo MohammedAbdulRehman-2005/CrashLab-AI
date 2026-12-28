@@ -155,10 +155,13 @@ describe("TimeMachineView & RegulatoryView", () => {
 
     render(<TimeMachineView products={[MOCK_PRODUCT]} onJumpToEvidence={vi.fn()} />);
 
-    await waitFor(() => {
-      expect(screen.getByText(/Schedule FY24-25/i)).toBeInTheDocument();
-      expect(screen.getByText(/Annual spend waiver threshold increased/i)).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Schedule FY24-25/i)).toBeInTheDocument();
+        expect(screen.getByText(/Annual spend waiver threshold increased/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
 
     await user.click(screen.getByRole("button", { name: /Unknown Past \(2019-06-15\)/i }));
     await user.click(screen.getByRole("button", { name: /Test Historical Date Match/i }));

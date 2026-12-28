@@ -95,6 +95,7 @@ describe("EvaluationLabView", () => {
                   end_to_end_accuracy: "0.5357",
                   conditional_accuracy: "0.5357",
                   answer_coverage: "1.0000",
+                  answerable_coverage: "0.9474",
                   field_exact_match_accuracy: "0.6000",
                   rule_precision: "0.5500",
                   rule_recall: "0.5000",
@@ -122,6 +123,7 @@ describe("EvaluationLabView", () => {
                   end_to_end_accuracy: "0.9286",
                   conditional_accuracy: "0.9545",
                   answer_coverage: "0.7857",
+                  answerable_coverage: "0.8947",
                   field_exact_match_accuracy: "0.9300",
                   rule_precision: "0.9600",
                   rule_recall: "0.9100",
@@ -219,8 +221,8 @@ describe("EvaluationLabView", () => {
     render(<EvaluationLabView />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Direct Gemini QA/i)).toBeInTheDocument();
-      expect(screen.getByText(/Full CrashLab \+ Carbon/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/Direct Gemini QA/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/Full CrashLab \+ Carbon/i).length).toBeGreaterThanOrEqual(1);
     });
 
     expect(screen.getAllByText("₹145.50").length).toBeGreaterThanOrEqual(1);
@@ -229,6 +231,16 @@ describe("EvaluationLabView", () => {
       "href",
       "/api/evaluation/export.csv",
     );
+
+    // Dynamic Selective Risk–Coverage SVG chart renders exact coordinates from /api/evaluation/latest
+    const riskChart = screen.getByTestId("risk-coverage-chart");
+    expect(riskChart).toBeInTheDocument();
+    const pointA = riskChart.querySelector('[data-system-point="A"]');
+    const pointD = riskChart.querySelector('[data-system-point="D"]');
+    expect(pointA).toHaveAttribute("data-coverage", "0.9474");
+    expect(pointA).toHaveAttribute("data-fpr", "0.3500");
+    expect(pointD).toHaveAttribute("data-coverage", "0.8947");
+    expect(pointD).toHaveAttribute("data-fpr", "0.0000");
 
     await user.click(screen.getByRole("button", { name: /Held-Out Split/i }));
     await waitFor(() => {

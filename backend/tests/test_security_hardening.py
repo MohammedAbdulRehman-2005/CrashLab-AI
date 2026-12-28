@@ -673,3 +673,129 @@ def test_page_image_endpoint_lazily_renders_and_caches_missing_png(
     res2 = client.get(f"/api/registry/documents/{doc_id}/pages/1/image")
     assert res2.status_code == 200
     assert res2.content == res.content
+
+
+# ---------------------------------------------------------------------------
+# 9. Phase 1 Wiring: Multimodal Intake Exemption, Dossier Advisory Fields & FIFO Cache
+# ---------------------------------------------------------------------------
+
+
+def test_phase1_expensive_endpoints_registered_in_rate_limiter() -> None:
+    limiter = SlidingWindowRateLimiter()
+    assert limiter.is_expensive_path("/api/charge-verifier/parse-intake") is True
+    assert limiter.is_expensive_path("/api/charge-verifier/export-dossier") is True
+
+
+def test_export_dossier_allows_static_cvv_pin_warning_but_rejects_actual_pii(
+    client: TestClient,
+) -> None:
+    # 1. Verify a scenario through full create_app() (also populates recent_verifications cache)
+    verify_res = client.post(
+        "/api/charge-verifier/verify",
+        json={
+            "product_id": "nonexistent-demo-product",
+            "charge_type": "late_payment_fee",
+            "reported_amount_inr": "500.00",
+            "tax_included": False,
+            "outstanding_balance_inr": "6000.00",
+            "fee_assessment_date": "2025-05-01",
+        },
+    )
+    assert verify_res.status_code == 200
+    verification = verify_res.json()
+    vid = verification["verification_id"]
+    assert vid in client.app.state.recent_verifications  # type: ignore[union-attr]
+    # Confirm template carries the static non-digit CVV/PIN advisory text
+    verification["consumer_clarification_template"] = (
+        "Please review this charge.\n"
+        "[Cardholder Name — Do not include full card number, CVV, or PIN]"
+    )
+
+    # 2. Full ChargeVerificationResponse JSON passes PiiInputGuardMiddleware -> 200 PDF
+    pdf_from_body = client.post(
+        "/api/charge-verifier/export-dossier",
+        json={"verification": verification},
+    )
+    assert pdf_from_body.status_code == 200
+    assert pdf_from_body.headers["content-type"] == "application/pdf"
+    assert pdf_from_body.content.startswith(b"%PDF-")
+
+    # 3. Cached verification_id resolution also returns 200 PDF
+    pdf_from_id = client.post(
+        "/api/charge-verifier/export-dossier",
+        json={"verification_id": vid},
+    )
+    assert pdf_from_id.status_code == 200
+    assert pdf_from_id.content.startswith(b"%PDF-")
+
+    # 4. Advisory fields MUST STILL reject actual Luhn PAN, CVV+digits, or PIN+digits
+    for bad_snippet, expected_cat in (
+        ("Card 4532-0151-1283-0366 charged", "payment_card_number"),
+        ("My CVV: 742 was entered", "cvv_cvc"),
+        ("My PIN: 4321 was used", "bank_credential"),
+    ):
+        tainted = dict(verification)
+        tainted["consumer_clarification_template"] = bad_snippet
+        rejected = client.post(
+            "/api/charge-verifier/export-dossier",
+            json={"verification": tainted},
+        )
+        assert rejected.status_code == 400
+        assert expected_cat in rejected.json()["detected_categories"]
+
+
+def test_parse_intake_json_bypasses_middleware_hard_reject_and_scrubs_pii(
+    tmp_path: Path,
+) -> None:
+    import json as _json
+    from types import SimpleNamespace
+
+    from backend.services.intake_parser import GeminiIntakeParser
+
+    settings = Settings(
+        crashlab_env="test",
+        crashlab_data_dir=tmp_path / "data",
+        crashlab_static_dir=tmp_path / "static",
+        GEMINI_API_KEY="test-fake-key-for-mock-client",
+        GOOGLE_API_KEY="",
+        crashlab_enable_playwright=False,
+    )
+    app = create_app(settings_override=settings)
+
+    captured_inputs: list[object] = []
+
+    def _fake_create(**kwargs):  # type: ignore[no-untyped-def]
+        captured_inputs.append(kwargs.get("input"))
+        payload = {
+            "issuer": "HDFC Bank",
+            "card_variant": "Millennia",
+            "charge_type": "late_payment_fee",
+            "reported_amount_inr": "1062.00",
+            "tax_included": True,
+            "transaction_date": "2026-08-15",
+            "confidence_notes": ["Extracted from scrubbed SMS alert."],
+        }
+        return SimpleNamespace(id="inter_mock_intake", output_text=_json.dumps(payload))
+
+    fake_client = SimpleNamespace(interactions=SimpleNamespace(create=_fake_create))
+    app.state.intake_parser = GeminiIntakeParser(
+        settings=settings, registry=app.state.registry, client=fake_client
+    )
+
+    with TestClient(app) as tc:
+        raw_alert = (
+            "HDFC Bank Alert: Late fee of Rs. 1,062.00 charged on card "
+            "4532-0151-1283-0366 on 2026-08-15. Call +91 9876543210 if unauthorized."
+        )
+        res = tc.post(
+            "/api/charge-verifier/parse-intake",
+            json={"alert_text": raw_alert},
+        )
+        assert res.status_code == 200
+        body = res.json()
+        assert body["pii_redacted_count"] >= 2
+        assert body["requires_user_confirmation"] is True
+        assert "4532-0151-1283-0366" not in _json.dumps(body)
+        assert "9876543210" not in _json.dumps(body)
+        assert "4532-0151-1283-0366" not in str(captured_inputs)
+        assert "9876543210" not in str(captured_inputs)

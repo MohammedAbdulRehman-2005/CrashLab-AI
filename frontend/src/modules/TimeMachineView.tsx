@@ -33,13 +33,11 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Diff comparison state
   const [beforeDocId, setBeforeDocId] = useState<string>("");
   const [afterDocId, setAfterDocId] = useState<string>("");
   const [diff, setDiff] = useState<ContractDiffResponse | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
 
-  // Date lookup tester state
   const [lookupDate, setLookupDate] = useState<string>("2025-06-15");
   const [matchResult, setMatchResult] = useState<ContractVersionMatchResult | null>(null);
   const [matchLoading, setMatchLoading] = useState(false);
@@ -140,25 +138,18 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-[#F1F5F9]">
-            Contract Time Machine — Supersession Lineage &amp; Historical Diff
-          </h2>
-          <p className="mt-0.5 text-xs text-[#94A3B8]">
-            Inspect chronological MITC/KFS revisions, compare exact fee &amp; condition changes, and
-            verify strict abstention on unestablished historical dates.
-          </p>
-        </div>
-
+    <div className="space-y-4">
+      <div className="surface-card flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5">
+        <span className="text-xs text-[var(--ink-secondary)]">
+          Supersession lineage, structured rule diffs &amp; historical date matching
+        </span>
         <label className="flex items-center gap-2 text-xs">
-          <span className="font-medium text-[#94A3B8]">Product:</span>
+          <span className="text-[var(--ink-muted)]">Product</span>
           <select
             aria-label="Time Machine Product"
             value={productId}
             onChange={(e) => setProductId(e.target.value)}
-            className="rounded-lg border border-[#24324A] bg-[#0F1624] px-3 py-1.5 text-xs text-[#F1F5F9]"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs text-[var(--ink-primary)]"
           >
             {products.map((p) => (
               <option key={p.product_id} value={p.product_id}>
@@ -175,47 +166,51 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
       <Panel
         title={
           <span className="inline-flex items-center gap-2">
-            <History className="h-4 w-4 text-sky-400" />
+            <History className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
             Verified Contract Version Timeline ({versions.length})
           </span>
         }
-        subtitle="Ordered chronologically by effective date with explicit supersession links"
       >
         {loading ? (
-          <div className="py-8 text-center text-xs text-[#94A3B8]">Loading contract timeline…</div>
+          <div className="py-8 text-center text-xs text-[var(--ink-secondary)]">
+            Loading contract timeline…
+          </div>
         ) : versions.length === 0 ? (
           <EmptyState
             title="No Version History Found"
             description="Select a product with registered contractual documents."
           />
         ) : (
-          <ol className="relative space-y-4 border-l border-[#24324A] pl-5">
+          <ol className="relative space-y-3 border-l border-[var(--border-hairline)] pl-5">
             {versions.map((ver, idx) => {
               const isSuperseded = ver.superseded_by_document_ids.length > 0;
               return (
                 <li
                   key={ver.document_id}
-                  className="relative rounded-lg border border-[#24324A] bg-[#162033]/50 p-4 text-xs"
+                  className="relative rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 text-xs"
                 >
                   <span
-                    className={`absolute -left-[25px] top-5 h-2.5 w-2.5 rounded-full ring-4 ring-[#0F1624] ${
-                      !isSuperseded ? "bg-emerald-400" : "bg-sky-400"
-                    }`}
+                    style={{
+                      backgroundColor: !isSuperseded
+                        ? "var(--sem-emerald-solid)"
+                        : "var(--ink-muted)",
+                      boxShadow: "0 0 0 4px var(--bg-surface)",
+                    }}
+                    className="absolute -left-[25px] top-4 h-2.5 w-2.5 rounded-full"
                   />
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="mono font-semibold text-[#F1F5F9]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mono font-semibold text-[var(--ink-primary)]">
                           v{idx + 1} · {ver.title || formatHumanLabel(ver.document_kind)}
                         </span>
-                        <Badge tone={!isSuperseded ? "emerald" : "slate"}>
+                        <Badge tone={!isSuperseded ? "emerald" : "neutral"}>
                           {!isSuperseded ? "Active / Latest" : "Superseded"}
                         </Badge>
-                        {ver.is_amendment && <Badge tone="indigo">Amendment / Revision</Badge>}
-                        {ver.is_hypothetical_demo && <Badge tone="amber">Demo Reference</Badge>}
-                        <Badge tone="sky">{ver.verified_rule_count} verified rules</Badge>
+                        {ver.is_amendment && <Badge tone="neutral">Amendment</Badge>}
+                        <Badge tone="neutral">{ver.verified_rule_count} verified rules</Badge>
                       </div>
-                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 mono text-[11px] text-[#94A3B8] tabular-nums">
+                      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
                         <span>
                           Effective: {ver.effective_from ?? "Unestablished"} →{" "}
                           {ver.effective_until ?? "Open"}
@@ -225,7 +220,10 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                       </div>
                       {(ver.supersedes_document_ids.length > 0 ||
                         ver.superseded_by_document_ids.length > 0) && (
-                        <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-amber-300 mono">
+                        <div
+                          style={{ color: "var(--sem-amber-ink)" }}
+                          className="mt-1.5 flex flex-wrap gap-3 text-[11px] mono"
+                        >
                           {ver.supersedes_document_ids.length > 0 && (
                             <span>Supersedes → {ver.supersedes_document_ids.join(", ")}</span>
                           )}
@@ -242,7 +240,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                       onClick={() =>
                         onJumpToEvidence({ documentId: ver.document_id, pageNumber: 1 })
                       }
-                      className="inline-flex items-center gap-1 rounded-md border border-[#24324A] bg-[#0F1624] px-2.5 py-1 text-[11px] font-medium text-sky-300 hover:border-sky-500/50 no-print"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] no-print"
                     >
                       Inspect Document
                       <ArrowUpRight className="h-3 w-3" />
@@ -255,21 +253,16 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
         )}
       </Panel>
 
-      <div className="grid gap-5 xl:grid-cols-12">
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         {/* Before vs After Contractual Diff */}
         <Panel
-          className="xl:col-span-7"
           title={
             <span className="inline-flex items-center gap-2">
-              <GitCompare className="h-4 w-4 text-indigo-400" />
+              <GitCompare className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               Before vs. After Contractual Diff
             </span>
           }
-          subtitle={
-            diff
-              ? diff.summary
-              : "Structured fee, threshold, and condition changes between revisions"
-          }
+          subtitle={diff ? diff.summary : undefined}
           actions={
             versions.length >= 2 ? (
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -277,7 +270,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                   aria-label="Compare From Version"
                   value={beforeDocId}
                   onChange={(e) => setBeforeDocId(e.target.value)}
-                  className="rounded-md border border-[#24324A] bg-[#162033] px-2 py-1 text-[11px] text-[#F1F5F9] mono"
+                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--ink-primary)] mono tabular-nums"
                 >
                   {versions.map((v) => (
                     <option key={v.document_id} value={v.document_id}>
@@ -285,12 +278,12 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                     </option>
                   ))}
                 </select>
-                <ArrowRight className="h-3.5 w-3.5 text-[#64748B]" />
+                <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
                 <select
                   aria-label="Compare To Version"
                   value={afterDocId}
                   onChange={(e) => setAfterDocId(e.target.value)}
-                  className="rounded-md border border-[#24324A] bg-[#162033] px-2 py-1 text-[11px] text-[#F1F5F9] mono"
+                  className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--ink-primary)] mono tabular-nums"
                 >
                   {versions.map((v) => (
                     <option key={v.document_id} value={v.document_id}>
@@ -305,10 +298,12 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
           {versions.length < 2 ? (
             <EmptyState
               title="Single Version Registered"
-              description="At least two contract versions for the same product are required to generate a before-vs-after contractual diff."
+              description="At least two contract versions for the same product are required to generate a diff."
             />
           ) : diffLoading ? (
-            <div className="py-8 text-center text-xs text-[#94A3B8]">Computing version diff…</div>
+            <div className="py-8 text-center text-xs text-[var(--ink-secondary)]">
+              Computing version diff…
+            </div>
           ) : !diff || diff.diffs.length === 0 ? (
             <EmptyState
               title="No Structural Rule Differences Detected"
@@ -316,11 +311,11 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
             />
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-2 text-[11px] tabular-nums">
+              <div className="flex flex-wrap gap-1.5 text-[11px] mono tabular-nums">
                 <Badge tone="amber">Modified: {diff.changed_count}</Badge>
                 <Badge tone="emerald">Added: {diff.added_count}</Badge>
                 <Badge tone="rose">Removed: {diff.removed_count}</Badge>
-                <Badge tone="slate">Unchanged: {diff.unchanged_count}</Badge>
+                <Badge tone="neutral">Unchanged: {diff.unchanged_count}</Badge>
               </div>
               {diff.diffs.map((ch, idx) => {
                 const tone =
@@ -330,36 +325,52 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                       ? "rose"
                       : ch.change_kind === "modified"
                         ? "amber"
-                        : "slate";
+                        : "neutral";
                 return (
                   <div
                     key={idx}
-                    className="rounded-lg border border-[#24324A] bg-[#080C14]/80 p-3.5 text-xs space-y-2"
+                    className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[#F1F5F9]">
+                        <span className="font-medium text-[var(--ink-primary)]">
                           {formatHumanLabel(ch.rule_type)}
                         </span>
-                        <span className="mono text-[11px] text-[#94A3B8]">({ch.field_path})</span>
+                        <span className="mono text-[11px] text-[var(--ink-muted)]">
+                          ({ch.field_path})
+                        </span>
                       </div>
                       <Badge tone={tone}>{ch.change_kind}</Badge>
                     </div>
-                    <p className="text-[#CBD5E1]">{ch.impact_summary}</p>
+                    <p className="text-[var(--ink-secondary)]">{ch.impact_summary}</p>
                     <div className="grid gap-2 sm:grid-cols-2 mono text-[11px]">
-                      <div className="rounded border border-rose-500/20 bg-rose-950/20 px-2.5 py-1.5 text-rose-200">
-                        <span className="block text-[9px] uppercase text-rose-400">Before</span>
+                      <div
+                        style={{
+                          backgroundColor: "var(--sem-rose-bg)",
+                          borderColor: "var(--sem-rose-border)",
+                          color: "var(--sem-rose-ink)",
+                        }}
+                        className="rounded border px-2.5 py-1.5"
+                      >
+                        <span className="block text-[9px] uppercase opacity-80">Before</span>
                         {ch.before_value ?? "—"}
                       </div>
-                      <div className="rounded border border-emerald-500/20 bg-emerald-950/20 px-2.5 py-1.5 text-emerald-200">
-                        <span className="block text-[9px] uppercase text-emerald-400">After</span>
+                      <div
+                        style={{
+                          backgroundColor: "var(--sem-emerald-bg)",
+                          borderColor: "var(--sem-emerald-border)",
+                          color: "var(--sem-emerald-ink)",
+                        }}
+                        className="rounded border px-2.5 py-1.5"
+                      >
+                        <span className="block text-[9px] uppercase opacity-80">After</span>
                         {ch.after_value ?? "—"}
                       </div>
                     </div>
                     {ch.after_quote && (
-                      <div className="flex items-center justify-between gap-2 border-t border-[#1C2940] pt-2 text-[11px]">
-                        <span className="truncate mono text-[#94A3B8]">
-                          Revision quote: “{ch.after_quote}”
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2 text-[11px]">
+                        <span className="truncate mono text-[var(--ink-muted)]">
+                          “{ch.after_quote}”
                         </span>
                         <button
                           type="button"
@@ -370,7 +381,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                               quote: ch.after_quote ?? undefined,
                             })
                           }
-                          className="shrink-0 text-sky-400 hover:underline no-print"
+                          className="shrink-0 font-medium text-[var(--ink-primary)] hover:underline no-print"
                         >
                           View Revision
                         </button>
@@ -385,24 +396,25 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
 
         {/* Historical Date-Lookup Tester */}
         <Panel
-          className="xl:col-span-5"
           title={
             <span className="inline-flex items-center gap-2">
-              <CalendarSearch className="h-4 w-4 text-emerald-400" />
+              <CalendarSearch className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               Historical Date-Lookup Tester
             </span>
           }
-          subtitle="Verify exact date matching — unknown historical dates trigger strict abstention"
+          subtitle="Unknown historical dates trigger strict abstention"
         >
           <form onSubmit={(e) => void handleDateLookup(e)} className="space-y-3">
             <label className="block text-xs">
-              <span className="font-medium text-[#F1F5F9]">Transaction / Fee Date</span>
+              <span className="font-medium text-[var(--ink-secondary)]">
+                Transaction / Fee Date
+              </span>
               <input
                 type="date"
                 required
                 value={lookupDate}
                 onChange={(e) => setLookupDate(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-xs text-[#F1F5F9] mono"
+                className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] mono tabular-nums"
               />
             </label>
 
@@ -412,7 +424,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                   key={`${q.label}-${q.date}`}
                   type="button"
                   onClick={() => setLookupDate(q.date)}
-                  className="rounded border border-[#24324A] bg-[#162033] px-2 py-1 text-[#94A3B8] hover:border-sky-500/50 hover:text-[#F1F5F9]"
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
                 >
                   {q.label}
                 </button>
@@ -422,7 +434,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
             <button
               type="submit"
               disabled={matchLoading || !productId}
-              className="w-full rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="cta-primary w-full rounded-md px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40"
             >
               {matchLoading ? "Matching Version…" : "Test Historical Date Match"}
             </button>
@@ -430,14 +442,20 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
 
           {matchResult && (
             <div
-              className={`mt-4 rounded-lg border p-3.5 text-xs ${
-                matchResult.status === "matched"
-                  ? "border-emerald-500/30 bg-emerald-950/25"
-                  : "border-amber-500/40 bg-amber-950/30"
-              }`}
+              style={{
+                backgroundColor:
+                  matchResult.status === "matched"
+                    ? "var(--sem-emerald-bg)"
+                    : "var(--sem-amber-bg)",
+                borderColor:
+                  matchResult.status === "matched"
+                    ? "var(--sem-emerald-border)"
+                    : "var(--sem-amber-border)",
+              }}
+              className="mt-4 rounded-md border p-3.5 text-xs animate-stagger-1"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#F1F5F9]">
+                <span className="font-medium text-[var(--ink-primary)]">
                   {matchResult.status === "matched"
                     ? "Verified Historical Version Matched"
                     : "Strict Abstention Triggered"}
@@ -447,7 +465,7 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                 </Badge>
               </div>
               {matchResult.matched_version ? (
-                <div className="mt-2 space-y-1 mono text-[11px] text-[#CBD5E1]">
+                <div className="mt-2 space-y-1 mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
                   <div>Document: {matchResult.matched_version.document_id}</div>
                   <div>
                     Effective: {matchResult.matched_version.effective_from ?? "null"} →{" "}
@@ -456,11 +474,14 @@ export function TimeMachineView({ products, onJumpToEvidence }: Props) {
                   <div>
                     SHA-256: {shortHash(matchResult.matched_version.document_sha256, 16)}
                   </div>
-                  <div>Applicable verified rules: {matchResult.applicable_rule_ids.length}</div>
+                  <div>Verified rules: {matchResult.applicable_rule_ids.length}</div>
                 </div>
               ) : (
-                <div className="mt-2 flex items-start gap-2 text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div
+                  style={{ color: "var(--sem-amber-ink)" }}
+                  className="mt-2 flex items-start gap-2"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
                     {matchResult.abstention_reason ??
                       "No registered contract version covers this date. CrashLab strictly abstains instead of applying a newer contract retroactively."}

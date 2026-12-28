@@ -37,11 +37,11 @@ interface Props {
   onJumpToEvidence?: (target: EvidenceJumpTarget) => void;
 }
 
-function outcomeBadgeTone(outcome: string): "emerald" | "amber" | "rose" | "slate" {
+function outcomeBadgeTone(outcome: string): "emerald" | "amber" | "rose" | "neutral" {
   if (outcome === "computed") return "emerald";
   if (outcome === "abstain") return "amber";
   if (outcome === "error") return "rose";
-  return "slate";
+  return "neutral";
 }
 
 function formatMs(val: string | number | null | undefined): string {
@@ -65,23 +65,22 @@ function SystemResultCard({
 }: {
   title: string;
   subtitle: string;
-  accent: "slate" | "emerald";
+  accent: "neutral" | "emerald";
   data: LiveSideBySideSystemResult;
   onJumpToEvidence?: (target: EvidenceJumpTarget) => void;
 }) {
-  const borderClass =
-    accent === "emerald" ? "border-emerald-500/35 bg-[#0F1624]" : "border-[#24324A] bg-[#0F1624]";
-
   return (
-    <div className={`min-w-0 space-y-4 rounded-xl border p-4 ${borderClass}`}>
+    <div className="min-w-0 space-y-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-4">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#1C2940] pb-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={accent === "emerald" ? "emerald" : "slate"}>Sys {data.system_id}</Badge>
-            <h3 className="text-xs font-semibold text-[#F1F5F9]">{title}</h3>
+            <Badge tone={accent === "emerald" ? "emerald" : "neutral"}>
+              Sys {data.system_id}
+            </Badge>
+            <h3 className="text-xs font-semibold text-[var(--ink-primary)]">{title}</h3>
           </div>
-          <p className="mt-1 mono text-[11px] text-[#94A3B8]">
+          <p className="mt-1 mono text-[11px] text-[var(--ink-muted)]">
             {subtitle} · {data.model_id}
           </p>
         </div>
@@ -89,95 +88,117 @@ function SystemResultCard({
       </div>
 
       {/* Monetary & Error Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        <div className="rounded-lg border border-[#1C2940] bg-[#162033]/60 p-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-            Computed Total
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+            Output
           </div>
-          <div className="mt-1 mono text-base font-semibold text-[#F1F5F9] tabular-nums">
+          <div className="mt-1 mono text-base font-semibold text-[var(--ink-primary)] tabular-nums">
             {data.outcome === "abstain" ? "ABSTAIN" : formatInr(data.total_amount_inr)}
           </div>
-          <div className="mt-0.5 text-[10px] text-[#64748B] tabular-nums">
+          <div className="mt-0.5 mono text-[10px] text-[var(--ink-muted)] tabular-nums">
             Base {formatInr(data.base_amount_inr)} · GST {formatInr(data.gst_amount_inr)}
           </div>
         </div>
 
-        <div className="rounded-lg border border-[#1C2940] bg-[#162033]/60 p-2.5">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+        <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
             Exact INR Error
           </div>
           <div
-            className={`mt-1 mono text-base font-semibold tabular-nums ${
-              data.exact_inr_error === "0.00"
-                ? "text-emerald-400"
-                : data.exact_inr_error != null
-                  ? "text-rose-400"
-                  : "text-[#94A3B8]"
-            }`}
+            style={{
+              color:
+                data.exact_inr_error === "0.00"
+                  ? "var(--sem-emerald-ink)"
+                  : data.exact_inr_error != null
+                    ? "var(--sem-rose-ink)"
+                    : "var(--ink-secondary)",
+            }}
+            className="mt-1 mono text-base font-semibold tabular-nums"
           >
             {data.exact_inr_error != null ? formatInr(data.exact_inr_error) : "—"}
           </div>
           {data.delta_vs_direct_gemini_inr != null && (
-            <div className="mt-0.5 text-[10px] text-sky-300 tabular-nums">
+            <div className="mt-0.5 mono text-[10px] text-[var(--ink-secondary)] tabular-nums">
               Δ vs Sys A: {formatInr(data.delta_vs_direct_gemini_inr)}
             </div>
           )}
         </div>
 
-        <div className="col-span-2 rounded-lg border border-[#1C2940] bg-[#162033]/60 p-2.5 sm:col-span-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+        <div className="col-span-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 sm:col-span-1">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
             Verified Evidence
           </div>
-          <div className="mt-1 mono text-base font-semibold text-sky-300 tabular-nums">
+          <div className="mt-1 mono text-base font-semibold text-[var(--ink-primary)] tabular-nums">
             {data.evidence_verified_count} / {data.evidence_total_count}
           </div>
-          <div className="mt-0.5 text-[10px] text-[#64748B]">Verbatim PDF quotes</div>
+          <div className="mt-0.5 text-[10px] text-[var(--ink-muted)]">PDF citations</div>
         </div>
       </div>
 
-      {/* Telemetry Strip: Latency, P50/P95, Tokens & Cost */}
+      {/* Telemetry Strip */}
       <div className="grid grid-cols-2 gap-2 text-[11px] sm:grid-cols-4">
-        <div className="rounded border border-[#1C2940] bg-[#080C14]/70 px-2.5 py-2">
-          <span className="block text-[9px] uppercase tracking-wider text-[#64748B]">Latency</span>
-          <span className="mono font-semibold text-[#F1F5F9] tabular-nums">
+        <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+          <span className="block text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Latency
+          </span>
+          <span className="mono font-medium text-[var(--ink-primary)] tabular-nums">
             {formatMs(data.latency_ms)}
           </span>
         </div>
-        <div className="rounded border border-[#1C2940] bg-[#080C14]/70 px-2.5 py-2">
-          <span className="block text-[9px] uppercase tracking-wider text-[#64748B]">P50 / P95</span>
-          <span className="mono text-[#CBD5E1] tabular-nums">
+        <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+          <span className="block text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+            P50 / P95
+          </span>
+          <span className="mono text-[var(--ink-secondary)] tabular-nums">
             {formatMs(data.latency_p50_ms)} / {formatMs(data.latency_p95_ms)}
           </span>
         </div>
-        <div className="rounded border border-[#1C2940] bg-[#080C14]/70 px-2.5 py-2">
-          <span className="block text-[9px] uppercase tracking-wider text-[#64748B]">
-            Actual Tokens
+        <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+          <span className="block text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Tokens
           </span>
-          <span className="mono font-semibold text-[#F1F5F9] tabular-nums">
+          <span className="mono font-medium text-[var(--ink-primary)] tabular-nums">
             {data.total_tokens.toLocaleString("en-IN")}
           </span>
-          <span className="block text-[9px] text-[#64748B] tabular-nums">
-            in {data.input_tokens} / out {data.output_tokens}
+          <span className="block mono text-[9px] text-[var(--ink-muted)] tabular-nums">
+            {data.input_tokens} in / {data.output_tokens} out
           </span>
         </div>
-        <div className="rounded border border-[#1C2940] bg-[#080C14]/70 px-2.5 py-2">
-          <span className="block text-[9px] uppercase tracking-wider text-[#64748B]">Est. Cost</span>
-          <span className="mono text-[#CBD5E1] tabular-nums">
+        <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5">
+          <span className="block text-[9px] uppercase tracking-wider text-[var(--ink-muted)]">
+            Est. Cost
+          </span>
+          <span className="mono text-[var(--ink-secondary)] tabular-nums">
             {formatUsd(data.estimated_cost_usd)}
           </span>
         </div>
       </div>
 
       {data.abstention_reason && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-xs text-amber-200">
-          <strong className="font-semibold">Abstention / Note: </strong>
+        <div
+          style={{
+            backgroundColor: "var(--sem-amber-bg)",
+            borderColor: "var(--sem-amber-border)",
+            color: "var(--sem-amber-ink)",
+          }}
+          className="rounded-md border px-3 py-2 text-xs"
+        >
+          <strong className="font-medium">Abstention / Note: </strong>
           {data.abstention_reason}
         </div>
       )}
 
       {data.validation_failures.length > 0 && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-200">
-          <div className="font-semibold uppercase tracking-wider text-rose-300">
+        <div
+          style={{
+            backgroundColor: "var(--sem-rose-bg)",
+            borderColor: "var(--sem-rose-border)",
+            color: "var(--sem-rose-ink)",
+          }}
+          className="rounded-md border px-3 py-2 text-[11px]"
+        >
+          <div className="font-medium uppercase tracking-wider">
             Validation Issues ({data.validation_failures.length})
           </div>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -188,13 +209,13 @@ function SystemResultCard({
         </div>
       )}
 
-      {/* Deterministic Decimal Trace (System C) */}
+      {/* Deterministic Decimal Trace */}
       {(() => {
         const traceSteps = data.decimal_calculation_trace ?? data.decimal_trace ?? [];
         if (traceSteps.length === 0) return null;
         return (
           <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-400">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
               <Calculator className="h-3.5 w-3.5" />
               Step-by-Step Python Decimal Trace
             </div>
@@ -202,18 +223,18 @@ function SystemResultCard({
               {traceSteps.map((st, idx) => (
                 <li
                   key={idx}
-                  className="rounded border border-[#1C2940] bg-[#080C14]/80 px-2.5 py-2 text-[11px]"
+                  className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2 text-[11px]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-[#F1F5F9]">
+                    <span className="font-medium text-[var(--ink-primary)]">
                       {idx + 1}. {st.step ?? "step"}
                     </span>
-                    <span className="mono font-semibold text-sky-300 tabular-nums">
+                    <span className="mono font-semibold text-[var(--ink-primary)] tabular-nums">
                       {st.value ?? "—"}
                     </span>
                   </div>
                   {st.formula && (
-                    <div className="mt-0.5 break-words mono text-[10px] text-[#94A3B8]">
+                    <div className="mt-0.5 break-words mono text-[10px] text-[var(--ink-muted)]">
                       {st.formula}
                     </div>
                   )}
@@ -224,10 +245,10 @@ function SystemResultCard({
         );
       })()}
 
-      {/* Verified Citations with Actual Cropped PDF PNGs + Evidence Explorer Jump */}
+      {/* Verified Citations with White-Matted Cropped PDF PNGs */}
       {data.verified_citations && data.verified_citations.length > 0 && (
         <div className="space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">
             Verified Cropped Evidence ({data.verified_citations.length})
           </div>
           {data.verified_citations.slice(0, 3).map((cit, idx) => {
@@ -243,10 +264,12 @@ function SystemResultCard({
             return (
               <div
                 key={idx}
-                className="space-y-2 rounded border border-[#1C2940] bg-[#080C14]/80 p-2.5 text-[11px]"
+                className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-[11px]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="mono text-emerald-300">Page {cit.page_number}</span>
+                  <span className="mono text-[var(--ink-secondary)] tabular-nums">
+                    Page {cit.page_number}
+                  </span>
                   {onJumpToEvidence && docTarget && (
                     <button
                       type="button"
@@ -257,7 +280,7 @@ function SystemResultCard({
                           quote: cit.source_quote,
                         })
                       }
-                      className="inline-flex items-center gap-1 text-[10px] font-medium text-sky-400 hover:underline no-print"
+                      className="inline-flex items-center gap-0.5 text-[10px] font-medium text-[var(--ink-primary)] hover:underline no-print"
                     >
                       Inspect PDF Page {cit.page_number}
                       <ArrowUpRight className="h-3 w-3" />
@@ -285,7 +308,7 @@ function SystemResultCard({
                     }
                   />
                 )}
-                <blockquote className="border-l-2 border-emerald-500/50 pl-2 mono text-[10px] text-[#CBD5E1]">
+                <blockquote className="border-l-2 border-[var(--border-strong)] pl-2 mono text-[10px] text-[var(--ink-secondary)]">
                   “{cit.source_quote}”
                 </blockquote>
               </div>
@@ -295,18 +318,18 @@ function SystemResultCard({
       )}
 
       {/* Expandable Forensic JSON Artifacts */}
-      <div className="space-y-2 border-t border-[#1C2940] pt-3">
+      <div className="space-y-2 border-t border-[var(--border-hairline)] pt-3">
         {(() => {
           const compiledRules =
             data.compiled_pydantic_rules ?? data.compiled_rule_schemas ?? [];
           if (compiledRules.length === 0) return null;
           return (
-            <details className="rounded border border-[#1C2940] bg-[#080C14]/70 px-3 py-2">
-              <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-emerald-300 hover:underline">
-                <Cpu className="h-3.5 w-3.5" />
+            <details className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2">
+              <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[var(--ink-primary)] hover:underline">
+                <Cpu className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                 Compiled Pydantic Rule Schemas ({compiledRules.length})
               </summary>
-              <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[#CBD5E1]">
+              <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[var(--ink-secondary)]">
                 {JSON.stringify(compiledRules, null, 2)}
               </pre>
             </details>
@@ -314,24 +337,24 @@ function SystemResultCard({
         })()}
 
         {data.raw_extracted_json !== undefined && data.raw_extracted_json !== null && (
-          <details className="rounded border border-[#1C2940] bg-[#080C14]/70 px-3 py-2">
-            <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-sky-300 hover:underline">
+          <details className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
               <Code2 className="h-3.5 w-3.5" />
               Raw Extracted JSON (Gemini Helium)
             </summary>
-            <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[#CBD5E1]">
+            <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[var(--ink-secondary)]">
               {JSON.stringify(data.raw_extracted_json, null, 2)}
             </pre>
           </details>
         )}
 
         {data.raw_response !== undefined && data.raw_response !== null && (
-          <details className="rounded border border-[#1C2940] bg-[#080C14]/70 px-3 py-2">
-            <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[#94A3B8] hover:underline">
+          <details className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]">
               <Code2 className="h-3.5 w-3.5" />
               Raw Direct Gemini Response JSON
             </summary>
-            <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[#CBD5E1]">
+            <pre className="mt-2 max-h-56 overflow-auto mono text-[10px] text-[var(--ink-secondary)]">
               {JSON.stringify(data.raw_response, null, 2)}
             </pre>
           </details>
@@ -436,23 +459,25 @@ export function LiveSideBySidePanel({
     <Panel
       title={
         <span className="inline-flex items-center gap-2">
-          <GitCompare className="h-4 w-4 text-emerald-400" />
+          <GitCompare className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
           Live Side-by-Side Proof — Direct Gemini (Sys A) vs. CrashLab Compiler (Sys C/D)
         </span>
       }
-      subtitle="Executes real live Gemini Interactions API calls strictly on genuine ingested official PDFs — zero mock fallbacks"
+      subtitle="Live Gemini Interactions API execution strictly on registered official PDFs"
     >
       <div className="space-y-4">
+        {running && <div className="top-loading-bar rounded-full" aria-hidden="true" />}
+
         {/* Controls Bar */}
-        <div className="flex flex-wrap items-end gap-3 rounded-lg border border-[#1C2940] bg-[#162033]/50 p-3.5 text-xs no-print">
-          <div className="inline-flex rounded-md border border-[#24324A] bg-[#080C14] p-0.5">
+        <div className="flex flex-wrap items-end gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs no-print">
+          <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
             <button
               type="button"
               onClick={() => setTargetType("case")}
               className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 targetType === "case"
-                  ? "bg-[#162033] text-sky-300"
-                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  ? "bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
               }`}
             >
               Benchmark Case
@@ -463,17 +488,17 @@ export function LiveSideBySidePanel({
               disabled={officialDocs.length === 0}
               className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors disabled:opacity-40 ${
                 targetType === "document"
-                  ? "bg-[#162033] text-sky-300"
-                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  ? "bg-[var(--bg-elevated)] text-[var(--ink-primary)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
               }`}
             >
-              Official Registry PDF ({officialDocs.length})
+              Official PDF ({officialDocs.length})
             </button>
           </div>
 
           {targetType === "case" ? (
             <label className="min-w-[220px] flex-1">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+              <span className="block text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                 Real-PDF Benchmark Case
               </span>
               <select
@@ -483,7 +508,7 @@ export function LiveSideBySidePanel({
                   setUserPickedCase(true);
                   setSelectedCaseId(e.target.value);
                 }}
-                className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#0F1624] px-2.5 py-1.5 text-xs text-[#F1F5F9]"
+                className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
               >
                 {datasetCases.length === 0 ? (
                   <option value="">Default real-PDF case</option>
@@ -499,14 +524,14 @@ export function LiveSideBySidePanel({
           ) : (
             <>
               <label className="min-w-[200px] flex-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                  Official PDF (`live_official_fetch`)
+                <span className="block text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
+                  Official PDF
                 </span>
                 <select
                   aria-label="Live Side-by-Side Official PDF"
                   value={selectedDocId}
                   onChange={(e) => setSelectedDocId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#0F1624] px-2.5 py-1.5 text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
                 >
                   {officialDocs.map((d) => (
                     <option key={d.document_id} value={d.document_id}>
@@ -516,14 +541,14 @@ export function LiveSideBySidePanel({
                 </select>
               </label>
               <label className="min-w-[160px]">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <span className="block text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                   Rule / Charge Type
                 </span>
                 <select
                   aria-label="Live Side-by-Side Charge Type"
                   value={chargeType}
                   onChange={(e) => setChargeType(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#0F1624] px-2.5 py-1.5 text-xs text-[#F1F5F9]"
+                  className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
                 >
                   <option value="foreign_transaction_fee">Foreign Transaction Fee</option>
                   <option value="late_fee_slab">Late Fee Slab</option>
@@ -535,7 +560,7 @@ export function LiveSideBySidePanel({
             </>
           )}
 
-          <label className="inline-flex items-center gap-1.5 py-1.5 text-xs text-[#CBD5E1]">
+          <label className="inline-flex items-center gap-1.5 py-1.5 text-xs text-[var(--ink-secondary)]">
             <input
               type="checkbox"
               checked={includeCarbon}
@@ -548,10 +573,10 @@ export function LiveSideBySidePanel({
             type="button"
             disabled={running}
             onClick={() => void handleRunLive()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+            className="cta-primary inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />
-            {running ? "Running Live Gemini A vs C…" : "Run Live Side-by-Side"}
+            {running ? "Running Live A vs C…" : "Run Live Side-by-Side"}
           </button>
         </div>
 
@@ -560,34 +585,40 @@ export function LiveSideBySidePanel({
         {/* Pending State */}
         {!loadingLatest && (!latest || latest.status === "pending_measurement") && (
           <EmptyState
-            icon={<Clock className="h-7 w-7 text-amber-400" />}
+            icon={<Clock style={{ color: "var(--sem-amber-ink)" }} className="h-7 w-7" />}
             title="Live Side-by-Side: Pending measurement"
             description={
               latest?.message ??
-              "No live side-by-side comparison has been executed yet. Select a real official PDF or benchmark case above and click 'Run Live Side-by-Side' to observe actual Gemini latency, tokens, and Decimal execution."
+              "No live side-by-side comparison recorded yet. Select a benchmark case or official PDF above and run live."
             }
           />
         )}
 
-        {/* Measured Live Side-by-Side Output */}
+        {/* Measured Output */}
         {latest && latest.status === "measured" && latest.direct_gemini && latest.crashlab_compiler && (
-          <div className="space-y-4">
-            {/* Source Provenance Bar */}
+          <div className="space-y-3.5 animate-stagger-1">
             {latest.source_document && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#1C2940] bg-[#080C14]/80 px-3.5 py-2.5 text-[11px]">
-                <div className="flex flex-wrap items-center gap-2 text-[#CBD5E1]">
-                  <Badge tone="emerald">{latest.source_document.provenance ?? "live_official_fetch"}</Badge>
-                  <span className="font-semibold text-[#F1F5F9]">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-[var(--ink-secondary)]">
+                  <Badge tone="emerald">
+                    {latest.source_document.provenance ?? "live_official_fetch"}
+                  </Badge>
+                  <span className="font-medium text-[var(--ink-primary)]">
                     {latest.source_document.issuer} — {latest.source_document.product_name}
                   </span>
-                  <span className="mono text-[#94A3B8]">
+                  <span className="mono text-[var(--ink-muted)] tabular-nums">
                     SHA-256: {shortHash(latest.source_document.document_sha256, 12)}
                   </span>
-                  {latest.expected_amount_inr && (
-                    <Badge tone="sky">Gold INR: {formatInr(latest.expected_amount_inr)}</Badge>
+                  {latest.expected_outcome && (
+                    <Badge tone={latest.expected_outcome === "abstain" ? "amber" : "neutral"}>
+                      Gold:{" "}
+                      {latest.expected_outcome === "abstain"
+                        ? "ABSTAIN"
+                        : formatInr(latest.expected_amount_inr)}
+                    </Badge>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-3 mono text-[10px] text-[#94A3B8]">
+                <div className="flex flex-wrap items-center gap-3 mono text-[10px] text-[var(--ink-muted)] tabular-nums">
                   <span>
                     {latest.run_id} · {formatDateShort(latest.run_timestamp_utc)}
                   </span>
@@ -596,7 +627,7 @@ export function LiveSideBySidePanel({
                       href={latest.source_document.source_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sky-400 hover:underline"
+                      className="inline-flex items-center gap-1 font-sans text-[var(--ink-primary)] hover:underline"
                     >
                       Official PDF
                       <ExternalLink className="h-3 w-3" />
@@ -606,7 +637,7 @@ export function LiveSideBySidePanel({
               </div>
             )}
 
-            {/* CONFLICTING_CLAUSES inside live side-by-side proof if present */}
+            {/* Conflicts if present */}
             {(() => {
               const allConflicts = [
                 ...(latest.conflicting_clauses ?? []),
@@ -625,12 +656,11 @@ export function LiveSideBySidePanel({
               );
             })()}
 
-            {/* Side-by-Side Comparison Cards */}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3.5 lg:grid-cols-2">
               <SystemResultCard
                 title="Direct Gemini QA & Calculation"
                 subtitle="Unverified single-pass LLM"
-                accent="slate"
+                accent="neutral"
                 data={latest.direct_gemini}
                 onJumpToEvidence={onJumpToEvidence}
               />
@@ -643,21 +673,20 @@ export function LiveSideBySidePanel({
               />
             </div>
 
-            {/* Optional System D: Gemini 4 Carbon Synthesis */}
             {latest.carbon_synthesis && (
-              <div className="rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-4 text-xs space-y-2">
+              <div className="space-y-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-indigo-200">
-                    <Sparkles className="h-4 w-4 text-indigo-400" />
+                  <div className="flex items-center gap-1.5 font-medium text-[var(--ink-primary)]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
                     System D: Gemini 4 Carbon Synthesis ({latest.carbon_synthesis.model_id ?? "gemini-4-carbon"})
                   </div>
-                  <div className="mono text-[11px] text-[#94A3B8] tabular-nums">
+                  <div className="mono text-[11px] text-[var(--ink-muted)] tabular-nums">
                     +{formatMs(latest.carbon_synthesis.synthesis_latency_ms)} ·{" "}
                     {latest.carbon_synthesis.synthesis_total_tokens.toLocaleString("en-IN")} tokens
                   </div>
                 </div>
                 {latest.carbon_synthesis.plain_language_assessment && (
-                  <p className="leading-relaxed text-[#F1F5F9]">
+                  <p className="leading-relaxed text-[var(--ink-secondary)]">
                     {latest.carbon_synthesis.plain_language_assessment}
                   </p>
                 )}

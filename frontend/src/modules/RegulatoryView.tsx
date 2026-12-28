@@ -16,13 +16,15 @@ import {
 } from "../components/ui";
 import { formatHumanLabel } from "../utils/format";
 
+const INPUT_CLASS =
+  "mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)]";
+
 export function RegulatoryView() {
   const [registryVersion, setRegistryVersion] = useState<string>("");
   const [rules, setRules] = useState<RbiRegulatoryRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Interactive scenario assessment inputs aligned verbatim with RegulatoryAssessmentRequest
   const [chargeType, setChargeType] = useState<ChargeType>("late_payment_fee");
   const [paymentDueDate, setPaymentDueDate] = useState<string>("2025-05-10");
   const [paymentCreditDate, setPaymentCreditDate] = useState<string>("2025-05-12");
@@ -83,40 +85,29 @@ export function RegulatoryView() {
   }
 
   return (
-    <div className="space-y-5">
-      <div>
-        <h2 className="text-base font-semibold tracking-tight text-[#F1F5F9]">
-          Regulatory Assessment — Curated RBI Master Direction Registry
-        </h2>
-        <p className="mt-0.5 text-xs text-[#94A3B8]">
-          Deterministic, evidence-based checks against curated paragraphs of the RBI Credit Card and
-          Debit Card – Issuance and Conduct Directions (2022 &amp; March 7, 2024 Amendment). Missing
-          evidence yields <span className="mono text-amber-300">insufficient_evidence</span>, never
-          automatic violations.
-        </p>
-      </div>
-
+    <div className="space-y-4">
       {error && <ErrorAlert message={error} onDismiss={() => setError(null)} />}
 
-      <div className="grid gap-5 xl:grid-cols-12">
+      <div className="grid items-start gap-4 lg:grid-cols-[2fr_3fr]">
         {/* Interactive Scenario Assessment */}
         <Panel
-          className="xl:col-span-5"
           title={
             <span className="inline-flex items-center gap-2">
-              <Scale className="h-4 w-4 text-sky-400" />
+              <Scale className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               Interactive Scenario Assessment
             </span>
           }
-          subtitle="Provide verified non-identifying facts; missing facts cleanly yield insufficient_evidence"
+          subtitle="Missing facts yield insufficient_evidence — never automatic violations"
         >
-          <form onSubmit={(e) => void handleAssess(e)} className="space-y-3.5 text-xs">
+          <form onSubmit={(e) => void handleAssess(e)} className="space-y-3 text-xs">
             <label className="block">
-              <span className="font-semibold text-[#F1F5F9]">Charge / Conduct Category</span>
+              <span className="font-medium text-[var(--ink-secondary)]">
+                Charge / Conduct Category
+              </span>
               <select
                 value={chargeType}
                 onChange={(e) => setChargeType(e.target.value as ChargeType)}
-                className="mt-1.5 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-2 text-[#F1F5F9]"
+                className={INPUT_CLASS}
               >
                 <option value="late_payment_fee">Late Payment Fee &amp; 3-Day Grace Period</option>
                 <option value="interest_revolving_charge">
@@ -131,57 +122,54 @@ export function RegulatoryView() {
               </select>
             </label>
 
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-2.5 sm:grid-cols-3">
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Payment Due Date</span>
+                <span className="text-[var(--ink-secondary)]">Due Date</span>
                 <input
                   type="date"
                   value={paymentDueDate}
                   onChange={(e) => setPaymentDueDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-2 py-1.5 text-[#F1F5F9] mono"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Payment Credit Date</span>
+                <span className="text-[var(--ink-secondary)]">Credit Date</span>
                 <input
                   type="date"
                   value={paymentCreditDate}
                   onChange={(e) => setPaymentCreditDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-2 py-1.5 text-[#F1F5F9] mono"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Fee Assessment Date</span>
+                <span className="text-[var(--ink-secondary)]">Fee Date</span>
                 <input
                   type="date"
                   value={feeAssessmentDate}
                   onChange={(e) => setFeeAssessmentDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-2 py-1.5 text-[#F1F5F9] mono"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">
-                  Revision Notice Given (Days)
-                </span>
+                <span className="text-[var(--ink-secondary)]">Revision Notice (Days)</span>
                 <input
                   type="number"
                   min={0}
                   max={365}
                   value={noticeDaysGiven}
                   onChange={(e) => setNoticeDaysGiven(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9] mono tabular-nums"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
-
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Prior KFS / MITC Disclosed?</span>
+                <span className="text-[var(--ink-secondary)]">Prior KFS / MITC Disclosed?</span>
                 <select
                   value={kfsDisclosed}
                   onChange={(e) => setKfsDisclosed(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9]"
+                  className={INPUT_CLASS}
                 >
                   <option value="unknown">Unknown / Not Verified</option>
                   <option value="yes">Yes — Disclosed</option>
@@ -190,11 +178,9 @@ export function RegulatoryView() {
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">
-                  Closure Request Days Elapsed
-                </span>
+                <span className="text-[var(--ink-secondary)]">Closure Days Elapsed</span>
                 <input
                   type="number"
                   min={0}
@@ -202,15 +188,15 @@ export function RegulatoryView() {
                   placeholder="optional"
                   value={closureDaysElapsed}
                   onChange={(e) => setClosureDaysElapsed(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9] mono tabular-nums"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Dues Cleared for Closure?</span>
+                <span className="text-[var(--ink-secondary)]">Dues Cleared?</span>
                 <select
                   value={duesCleared}
                   onChange={(e) => setDuesCleared(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9]"
+                  className={INPUT_CLASS}
                 >
                   <option value="unknown">Unknown</option>
                   <option value="yes">Yes</option>
@@ -219,13 +205,13 @@ export function RegulatoryView() {
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Card Activated by Customer?</span>
+                <span className="text-[var(--ink-secondary)]">Card Activated?</span>
                 <select
                   value={cardActivated}
                   onChange={(e) => setCardActivated(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9]"
+                  className={INPUT_CLASS}
                 >
                   <option value="unknown">Unknown</option>
                   <option value="yes">Yes</option>
@@ -233,7 +219,7 @@ export function RegulatoryView() {
                 </select>
               </label>
               <label className="block">
-                <span className="font-medium text-[#CBD5E1]">Days Since Issuance</span>
+                <span className="text-[var(--ink-secondary)]">Days Since Issuance</span>
                 <input
                   type="number"
                   min={0}
@@ -241,38 +227,38 @@ export function RegulatoryView() {
                   placeholder="optional"
                   value={daysSinceIssuance}
                   onChange={(e) => setDaysSinceIssuance(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-[#F1F5F9] mono tabular-nums"
+                  className={`${INPUT_CLASS} mono tabular-nums`}
                 />
               </label>
             </div>
 
-            <label className="flex items-center gap-2 rounded-lg border border-[#1C2940] bg-[#080C14]/70 p-3 text-[#CBD5E1]">
+            <label className="flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-[var(--ink-secondary)]">
               <input
                 type="checkbox"
                 checked={interestOnTaxes}
                 onChange={(e) => setInterestOnTaxes(e.target.checked)}
               />
-              Interest charged / compounded on unpaid taxes, levies, or penal charges
+              Interest charged on unpaid taxes, levies, or penal charges
             </label>
 
             <button
               type="submit"
               disabled={assessing}
-              className="w-full rounded-lg bg-sky-600 px-4 py-2 font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+              className="cta-primary w-full rounded-md px-4 py-2 font-semibold transition-colors disabled:opacity-40"
             >
               {assessing ? "Evaluating Curated RBI Rules…" : "Run Qualified Regulatory Assessment"}
             </button>
           </form>
 
           {assessment && (
-            <div className="mt-5 space-y-3 border-t border-[#1C2940] pt-4">
+            <div className="mt-4 space-y-2.5 border-t border-[var(--border-hairline)] pt-4 animate-stagger-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
                   Assessment Findings ({assessment.findings.length})
                 </span>
-                <div className="flex flex-wrap gap-1 text-[10px] tabular-nums">
+                <div className="flex flex-wrap gap-1 mono text-[10px] tabular-nums">
                   {Object.entries(assessment.summary_counts).map(([k, v]) => (
-                    <Badge key={k} tone="slate">
+                    <Badge key={k} tone="neutral">
                       {k}: {v}
                     </Badge>
                   ))}
@@ -282,22 +268,27 @@ export function RegulatoryView() {
               {assessment.findings.map((f) => (
                 <div
                   key={f.rbi_rule_id}
-                  className="space-y-2 rounded-lg border border-[#24324A] bg-[#080C14]/80 p-3 text-xs"
+                  className="space-y-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-[#F1F5F9]">{f.title}</div>
-                      <div className="mono text-[11px] text-[#94A3B8]">{f.paragraph_reference}</div>
+                      <div className="font-medium text-[var(--ink-primary)]">{f.title}</div>
+                      <div className="mono text-[11px] text-[var(--ink-muted)]">
+                        {f.paragraph_reference}
+                      </div>
                     </div>
                     <RegulatoryStatusBadge status={f.status} />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <Badge tone="slate">Severity: {formatHumanLabel(f.severity)}</Badge>
-                    <Badge tone="sky">Certainty: {formatHumanLabel(f.certainty)}</Badge>
+                    <Badge tone="neutral">Severity: {formatHumanLabel(f.severity)}</Badge>
+                    <Badge tone="neutral">Certainty: {formatHumanLabel(f.certainty)}</Badge>
                   </div>
-                  <p className="leading-relaxed text-[#CBD5E1]">{f.rationale}</p>
+                  <p className="leading-relaxed text-[var(--ink-secondary)]">{f.rationale}</p>
                   {f.missing_evidence.length > 0 && (
-                    <div className="text-[11px] text-amber-300">
+                    <div
+                      style={{ color: "var(--sem-amber-ink)" }}
+                      className="text-[11px]"
+                    >
                       Missing evidence: {f.missing_evidence.join("; ")}
                     </div>
                   )}
@@ -305,35 +296,34 @@ export function RegulatoryView() {
                     href={f.official_source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-400 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-primary)] hover:underline"
                   >
                     Official RBI Circular ({f.circular_reference})
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               ))}
-              <p className="text-[11px] text-[#64748B]">{assessment.disclaimer}</p>
+              <p className="text-[11px] text-[var(--ink-muted)]">{assessment.disclaimer}</p>
             </div>
           )}
         </Panel>
 
         {/* Curated RBI Master Direction Rule Registry */}
         <Panel
-          className="xl:col-span-7"
           title={
             <span className="inline-flex items-center gap-2">
-              <BookMarked className="h-4 w-4 text-emerald-400" />
+              <BookMarked className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
               Curated RBI Master Direction Registry ({rules.length})
             </span>
           }
           subtitle={
             registryVersion
-              ? `Registry ${registryVersion} · Primary-source rbi.org.in links, preconditions & exceptions`
+              ? `${registryVersion} · Primary-source rbi.org.in references`
               : "Versioned primary-source regulatory clauses"
           }
         >
           {loading ? (
-            <div className="py-10 text-center text-xs text-[#94A3B8]">
+            <div className="py-10 text-center text-xs text-[var(--ink-secondary)]">
               Loading curated RBI rules…
             </div>
           ) : rules.length === 0 ? (
@@ -347,15 +337,15 @@ export function RegulatoryView() {
               {rules.map((rule) => (
                 <article
                   key={rule.rbi_rule_id}
-                  className="rounded-lg border border-[#24324A] bg-[#162033]/40 p-4 text-xs space-y-2.5"
+                  className="space-y-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 text-xs"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-[#F1F5F9]">{rule.title}</h3>
-                        <Badge tone="indigo">{rule.paragraph_reference}</Badge>
+                        <h3 className="font-medium text-[var(--ink-primary)]">{rule.title}</h3>
+                        <Badge tone="neutral">{rule.paragraph_reference}</Badge>
                       </div>
-                      <div className="mt-0.5 break-all mono text-[11px] text-[#94A3B8]">
+                      <div className="mt-0.5 break-all mono text-[10px] text-[var(--ink-muted)] tabular-nums">
                         {rule.rbi_rule_id} · Effective {rule.effective_date}
                         {rule.amendment_date ? ` · Amended ${rule.amendment_date}` : ""}
                       </div>
@@ -364,22 +354,22 @@ export function RegulatoryView() {
                       href={rule.official_source_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#24324A] bg-[#0F1624] px-2.5 py-1 text-[11px] font-medium text-sky-400 hover:border-sky-500/50"
+                      className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                     >
                       rbi.org.in
                       <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
 
-                  <p className="leading-relaxed text-[#CBD5E1]">{rule.summary}</p>
+                  <p className="leading-relaxed text-[var(--ink-secondary)]">{rule.summary}</p>
 
-                  <div className="grid gap-2.5 sm:grid-cols-2 text-[11px]">
+                  <div className="grid gap-2 sm:grid-cols-2 text-[11px]">
                     {rule.preconditions.length > 0 && (
-                      <div className="rounded border border-[#1C2940] bg-[#080C14]/70 p-2.5">
-                        <div className="font-semibold uppercase tracking-wider text-[#94A3B8]">
+                      <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
                           Preconditions
                         </div>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#CBD5E1]">
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--ink-secondary)]">
                           {rule.preconditions.map((pre, i) => (
                             <li key={i}>{pre}</li>
                           ))}
@@ -387,11 +377,14 @@ export function RegulatoryView() {
                       </div>
                     )}
                     {rule.exceptions.length > 0 && (
-                      <div className="rounded border border-[#1C2940] bg-[#080C14]/70 p-2.5">
-                        <div className="font-semibold uppercase tracking-wider text-amber-400/90">
+                      <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5">
+                        <div
+                          style={{ color: "var(--sem-amber-ink)" }}
+                          className="text-[10px] font-medium uppercase tracking-wider"
+                        >
                           Exceptions &amp; Qualifications
                         </div>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[#CBD5E1]">
+                        <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[var(--ink-secondary)]">
                           {rule.exceptions.map((ex, i) => (
                             <li key={i}>{ex}</li>
                           ))}

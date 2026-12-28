@@ -95,10 +95,27 @@ _SKIP_VALUE_SCAN_KEYS = frozenset(
 # URL fields skip bare MM/YY path heuristic (e.g. /2025/04/25/doc.pdf), while still scanning PAN/CVV/credentials.
 _URL_FIELD_KEYS = frozenset({"url", "source_url", "redirect_url"})
 
+# CrashLab-generated advisory/disclaimer fields may contain static prose like
+# "Do not include full card number, CVV, or PIN" without actual digits. These fields
+# still reject Luhn PANs, labeled card expiry dates, and CVV/PIN/password values with digits/secrets.
+_ADVISORY_TEXT_KEYS = frozenset(
+    {
+        "consumer_clarification_template",
+        "consumer_clarification_request_text",
+        "disclaimer",
+        "privacy_notice",
+        "synthesis_mode_notice",
+    }
+)
+
 # Regexes for sensitive input detection
 _PAN_CANDIDATE_RE = re.compile(r"(?<![0-9A-Fa-f])(?:\d[ \-]?){12,18}\d(?![0-9A-Fa-f])")
 _CVV_LABEL_RE = re.compile(
     r"\b(?:cvv2?|cvc2?|card\s+security\s+code)\b(?:\s*(?:is|code|no\.?|number|#|:|=|-)?\s*\d{3,4})?",
+    re.IGNORECASE,
+)
+_CVV_WITH_DIGITS_RE = re.compile(
+    r"\b(?:cvv2?|cvc2?|card\s+security\s+code)\b\s*(?:is|code|no\.?|number|#|:|=|-)?\s*\d{3,4}\b",
     re.IGNORECASE,
 )
 _EXPIRY_LABELED_RE = re.compile(
@@ -114,6 +131,13 @@ _CREDENTIAL_TEXT_RE = re.compile(
     r"m[\s\-]?pin|t[\s\-]?pin|atm\s*pin|card\s*pin|upi\s*pin)\b"
     r"(?:\s*(?:is|:|=|-)?\s*\S+)?"
     r"|\bpassword\s*(?:is|:|=|-)\s*\S+",
+    re.IGNORECASE,
+)
+_CREDENTIAL_WITH_VALUE_RE = re.compile(
+    r"\b(?:bank(?:ing)?\s+password|net[\s\-]?banking\s+password|login\s+password|password)"
+    r"\s*(?:is|:|=|-)\s*\S+"
+    r"|\b(?:m[\s\-]?pin|t[\s\-]?pin|atm\s*pin|card\s*pin|upi\s*pin|pin)"
+    r"\s*(?:is|:|=|-)?\s*\d{4,8}\b",
     re.IGNORECASE,
 )
 
@@ -191,20 +215,27 @@ def contains_luhn_pan(text: str) -> bool:
     return False
 
 
-def detect_pii_in_text(text: str, *, allow_compact_mmyy: bool = False) -> list[str]:
+def detect_pii_in_text(
+    text: str,
+    *,
+    allow_compact_mmyy: bool = False,
+    require_value_for_cvv_pin: bool = False,
+) -> list[str]:
     """Return sensitive data categories found in a free-text input string."""
     if not text:
         return []
     categories: list[str] = []
     if contains_luhn_pan(text):
         categories.append("payment_card_number")
-    if _CVV_LABEL_RE.search(text):
+    cvv_re = _CVV_WITH_DIGITS_RE if require_value_for_cvv_pin else _CVV_LABEL_RE
+    if cvv_re.search(text):
         categories.append("cvv_cvc")
     if _EXPIRY_LABELED_RE.search(text) or (
         not allow_compact_mmyy and _EXPIRY_COMPACT_MMYY_RE.search(text)
     ):
         categories.append("card_expiry")
-    if _CREDENTIAL_TEXT_RE.search(text):
+    cred_re = _CREDENTIAL_WITH_VALUE_RE if require_value_for_cvv_pin else _CREDENTIAL_TEXT_RE
+    if cred_re.search(text):
         categories.append("bank_credential")
     return categories
 
@@ -252,7 +283,12 @@ def inspect_payload_for_pii(
             )
     elif isinstance(payload, str):
         allow_compact_mmyy = _key_name in _URL_FIELD_KEYS
-        for cat in detect_pii_in_text(payload, allow_compact_mmyy=allow_compact_mmyy):
+        require_value = _key_name in _ADVISORY_TEXT_KEYS
+        for cat in detect_pii_in_text(
+            payload,
+            allow_compact_mmyy=allow_compact_mmyy,
+            require_value_for_cvv_pin=require_value,
+        ):
             findings.append(PiiFinding(category=cat, field_path=path or "body"))
     elif isinstance(payload, int) and not isinstance(payload, bool):
         digits = str(abs(payload))

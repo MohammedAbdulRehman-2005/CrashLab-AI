@@ -24,6 +24,8 @@ EXPENSIVE_ENDPOINT_PATHS: tuple[str, ...] = (
     "/api/registry/upload",
     "/api/compiler/extract",
     "/api/charge-verifier/verify",
+    "/api/charge-verifier/parse-intake",
+    "/api/charge-verifier/export-dossier",
     "/api/regulatory/assess",
     "/api/evaluation/run-live",
 )

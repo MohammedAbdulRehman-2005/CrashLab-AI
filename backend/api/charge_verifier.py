@@ -21,16 +21,30 @@ from backend.schemas.charge_verification import (
 router = APIRouter(prefix="/api/charge-verifier", tags=["charge-verifier"])
 
 
+MAX_RECENT_VERIFICATIONS = 100
+
+
 @router.post("/verify", response_model=ChargeVerificationResponse)
 def verify_reported_charge(
     req: ChargeVerificationRequest, request: Request
 ) -> ChargeVerificationResponse:
     """Deterministically verify a reported credit card charge against a matched contract version."""
-    return verify_charge(
+    result = verify_charge(
         request.app.state.registry,
         req,
         settings=request.app.state.settings,
     )
+    recent = getattr(request.app.state, "recent_verifications", None)
+    if not isinstance(recent, dict):
+        recent = {}
+        request.app.state.recent_verifications = recent
+    if result.verification_id in recent:
+        del recent[result.verification_id]
+    recent[result.verification_id] = result
+    while len(recent) > MAX_RECENT_VERIFICATIONS:
+        oldest_key = next(iter(recent))
+        del recent[oldest_key]
+    return result
 
 
 @router.get("/presets", response_model=list[ChargeVerifierPreset])

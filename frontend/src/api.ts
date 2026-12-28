@@ -11,10 +11,12 @@ import type {
   ContractVersionMatchRequest,
   ContractVersionMatchResult,
   DocumentRecord,
+  DossierExportRequest,
   EvaluationCasesResponse,
   EvaluationDatasetInfo,
   EvaluationLatestResponse,
   HealthResponse,
+  IntakeParseResponse,
   LiveSideBySideRequest,
   LiveSideBySideResponse,
   PageEvidence,
@@ -153,6 +155,44 @@ export function verifyCharge(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export function parseChargeIntake(params: {
+  alertText?: string;
+  screenshot?: File | null;
+}): Promise<IntakeParseResponse> {
+  const fd = new FormData();
+  if (params.alertText && params.alertText.trim()) {
+    fd.append("alert_text", params.alertText.trim());
+  }
+  if (params.screenshot) {
+    fd.append("screenshot", params.screenshot);
+  }
+  return fetchJson<IntakeParseResponse>("/api/charge-verifier/parse-intake", {
+    method: "POST",
+    body: fd,
+  });
+}
+
+export async function exportForensicDossierPdf(
+  payload: DossierExportRequest,
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch("/api/charge-verifier/export-dossier", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const safeId = (payload.verification_id ?? payload.verification?.verification_id ?? "report")
+    .replace(/[^A-Za-z0-9_-]/g, "")
+    .slice(0, 64);
+  const filename = match?.[1] ?? `crashlab-forensic-dossier-${safeId || "report"}.pdf`;
+  return { blob, filename };
 }
 
 // --- Financial Crash Simulator ---

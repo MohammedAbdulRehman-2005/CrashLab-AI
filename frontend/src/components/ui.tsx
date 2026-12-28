@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -9,24 +9,42 @@ import {
   FlaskConical,
   HelpCircle,
   Info,
-  ShieldAlert,
   XCircle,
 } from "lucide-react";
 import { copyToClipboard, formatHumanLabel } from "../utils/format";
 
-export type BadgeTone = "emerald" | "amber" | "rose" | "sky" | "slate" | "indigo";
+export type BadgeTone = "emerald" | "amber" | "rose" | "neutral" | "white";
 
-const TONE_CLASSES: Record<BadgeTone, string> = {
-  emerald: "bg-emerald-950/60 text-emerald-300 ring-emerald-500/30",
-  amber: "bg-amber-950/60 text-amber-300 ring-amber-500/30",
-  rose: "bg-rose-950/60 text-rose-300 ring-rose-500/30",
-  sky: "bg-sky-950/60 text-sky-300 ring-sky-500/30",
-  indigo: "bg-indigo-950/60 text-indigo-300 ring-indigo-500/30",
-  slate: "bg-[#162033] text-[#94A3B8] ring-[#24324A]",
+const BADGE_STYLES: Record<BadgeTone, CSSProperties> = {
+  emerald: {
+    backgroundColor: "var(--sem-emerald-bg)",
+    color: "var(--sem-emerald-ink)",
+    borderColor: "var(--sem-emerald-border)",
+  },
+  amber: {
+    backgroundColor: "var(--sem-amber-bg)",
+    color: "var(--sem-amber-ink)",
+    borderColor: "var(--sem-amber-border)",
+  },
+  rose: {
+    backgroundColor: "var(--sem-rose-bg)",
+    color: "var(--sem-rose-ink)",
+    borderColor: "var(--sem-rose-border)",
+  },
+  neutral: {
+    backgroundColor: "var(--bg-elevated)",
+    color: "var(--ink-secondary)",
+    borderColor: "var(--border-hairline)",
+  },
+  white: {
+    backgroundColor: "var(--sem-white-bg)",
+    color: "var(--sem-white-ink)",
+    borderColor: "var(--sem-white-border)",
+  },
 };
 
 export function Badge({
-  tone = "slate",
+  tone = "neutral",
   icon,
   children,
   className = "",
@@ -38,7 +56,8 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${TONE_CLASSES[tone]} ${className}`}
+      style={BADGE_STYLES[tone]}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium ${className}`}
     >
       {icon}
       {children}
@@ -74,12 +93,12 @@ export function FindingStatusBadge({ status }: { status: string }) {
       );
     case "not_applicable":
       return (
-        <Badge tone="slate" icon={<Info className="h-3.5 w-3.5 shrink-0" />}>
+        <Badge tone="neutral" icon={<Info className="h-3.5 w-3.5 shrink-0" />}>
           Not Applicable
         </Badge>
       );
     default:
-      return <Badge tone="slate">{formatHumanLabel(status)}</Badge>;
+      return <Badge tone="neutral">{formatHumanLabel(status)}</Badge>;
   }
 }
 
@@ -105,12 +124,12 @@ export function RegulatoryStatusBadge({ status }: { status: string }) {
       );
     case "not_applicable":
       return (
-        <Badge tone="slate" icon={<Info className="h-3.5 w-3.5 shrink-0" />}>
+        <Badge tone="neutral" icon={<Info className="h-3.5 w-3.5 shrink-0" />}>
           Not Applicable
         </Badge>
       );
     default:
-      return <Badge tone="slate">{formatHumanLabel(status)}</Badge>;
+      return <Badge tone="neutral">{formatHumanLabel(status)}</Badge>;
   }
 }
 
@@ -139,20 +158,27 @@ export function VerificationStatusBadge({ status }: { status: string }) {
 export function AttributePill({
   label,
   value,
-  tone = "slate",
+  tone = "neutral",
 }: {
   label: string;
   value: string;
   tone?: BadgeTone;
 }) {
+  const valueColor: Record<BadgeTone, string> = {
+    emerald: "var(--sem-emerald-ink)",
+    amber: "var(--sem-amber-ink)",
+    rose: "var(--sem-rose-ink)",
+    neutral: "var(--ink-primary)",
+    white: "var(--ink-primary)",
+  };
   return (
-    <div
-      className={`flex flex-col rounded-lg px-3 py-2 ring-1 ring-inset ${TONE_CLASSES[tone]}`}
-    >
-      <span className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
+    <div className="flex flex-col rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-2">
+      <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
         {label}
       </span>
-      <span className="mt-0.5 text-xs font-semibold">{formatHumanLabel(value)}</span>
+      <span style={{ color: valueColor[tone] }} className="mt-0.5 text-xs font-medium">
+        {formatHumanLabel(value)}
+      </span>
     </div>
   );
 }
@@ -160,22 +186,22 @@ export function AttributePill({
 export function impactTone(impact: string | null | undefined): BadgeTone {
   if (impact === "high") return "rose";
   if (impact === "medium") return "amber";
-  if (impact === "low") return "sky";
-  return "slate";
+  if (impact === "low") return "neutral";
+  return "neutral";
 }
 
 export function confidenceTone(confidence: string | null | undefined): BadgeTone {
   if (confidence === "high") return "emerald";
-  if (confidence === "medium") return "sky";
+  if (confidence === "medium") return "white";
   if (confidence === "low" || confidence === "abstain") return "amber";
-  return "slate";
+  return "neutral";
 }
 
 export function evidenceQualityTone(quality: string | null | undefined): BadgeTone {
   if (quality === "verified_primary") return "emerald";
   if (quality === "partial") return "amber";
   if (quality === "unverified" || quality === "missing") return "rose";
-  return "slate";
+  return "neutral";
 }
 
 export function Panel({
@@ -184,29 +210,34 @@ export function Panel({
   actions,
   children,
   className = "",
+  style,
 }: {
   title?: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
   return (
     <section
-      className={`print-surface min-w-0 overflow-hidden rounded-xl border border-[#24324A] bg-[#0F1624] ${className}`}
+      style={style}
+      className={`print-surface surface-card min-w-0 overflow-hidden rounded-lg border ${className}`}
     >
       {(title || actions) && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#1C2940] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-hairline)] px-4 py-3">
           <div className="min-w-0">
             {title && (
-              <h2 className="text-sm font-semibold tracking-tight text-[#F1F5F9]">{title}</h2>
+              <h2 className="text-[13px] font-semibold tracking-tight text-[var(--ink-primary)]">
+                {title}
+              </h2>
             )}
-            {subtitle && <p className="mt-0.5 text-xs text-[#94A3B8]">{subtitle}</p>}
+            {subtitle && <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">{subtitle}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2 no-print">{actions}</div>}
         </div>
       )}
-      <div className="p-5">{children}</div>
+      <div className="p-4">{children}</div>
     </section>
   );
 }
@@ -220,71 +251,52 @@ export function MetricTile({
   label: string;
   value: ReactNode;
   subtext?: ReactNode;
-  accent?: "default" | "emerald" | "amber" | "rose" | "sky";
+  accent?: "default" | "emerald" | "amber" | "rose";
 }) {
   const valueColors = {
-    default: "text-[#F1F5F9]",
-    emerald: "text-emerald-400",
-    amber: "text-amber-300",
-    rose: "text-rose-400",
-    sky: "text-sky-400",
+    default: "var(--ink-primary)",
+    emerald: "var(--sem-emerald-ink)",
+    amber: "var(--sem-amber-ink)",
+    rose: "var(--sem-rose-ink)",
   };
   return (
-    <div className="rounded-lg border border-[#24324A] bg-[#162033]/70 px-4 py-3">
-      <div className="text-[11px] font-medium uppercase tracking-wider text-[#94A3B8]">
+    <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
         {label}
       </div>
-      <div className={`mt-1 text-xl font-semibold tabular-nums ${valueColors[accent]}`}>
+      <div
+        style={{ color: valueColors[accent] }}
+        className="mt-1 mono text-lg font-semibold tabular-nums"
+      >
         {value}
       </div>
-      {subtext && <div className="mt-1 text-[11px] text-[#94A3B8]">{subtext}</div>}
+      {subtext && <div className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">{subtext}</div>}
     </div>
   );
 }
 
-export function PrivacyNotice({ compact = false }: { compact?: boolean }) {
-  if (compact) {
-    return (
-      <div
-        role="note"
-        aria-label="Privacy and non-identifying input notice"
-        className="flex items-start gap-2.5 rounded-lg border border-[#24324A] bg-[#162033]/60 px-3.5 py-2.5 text-xs text-[#94A3B8]"
-      >
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-        <p>
-          <strong className="font-semibold text-[#F1F5F9]">Non-identifying inputs only:</strong>{" "}
-          Never enter full card numbers (PAN), CVV, expiry dates, OTPs, or bank logins. Technical
-          contractual verification — not legal advice.
-        </p>
-      </div>
-    );
-  }
+export function HypotheticalBanner({
+  label = "Hypothetical Simulation",
+}: {
+  label?: string;
+}) {
   return (
     <div
-      role="note"
-      aria-label="Privacy and forensic scope notice"
-      className="flex items-start gap-3 rounded-xl border border-amber-500/25 bg-amber-950/20 px-4 py-3 text-xs text-[#94A3B8]"
+      style={{
+        backgroundColor: "var(--sem-amber-bg)",
+        borderColor: "var(--sem-amber-border)",
+      }}
+      className="flex items-center gap-2 rounded-md border px-3 py-2 text-xs text-[var(--ink-secondary)]"
     >
-      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-      <p>
-        <strong className="font-semibold text-[#F1F5F9]">Privacy &amp; Verification Boundary:</strong>{" "}
-        CrashLab AI accepts only non-identifying scenario parameters and public contractual PDFs.
-        Never enter full card numbers, CVV/CVC, expiry dates, bank login credentials, or personal
-        statements. All deterministic calculations and regulatory checks are qualified technical
-        assessments — not legal advice or definitive regulatory determinations.
-      </p>
-    </div>
-  );
-}
-
-export function HypotheticalBanner({ label = "Hypothetical Demonstration Scenario" }: { label?: string }) {
-  return (
-    <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-950/30 px-3.5 py-2 text-xs text-amber-200">
-      <FlaskConical className="h-4 w-4 shrink-0 text-amber-400" />
+      <FlaskConical
+        style={{ color: "var(--sem-amber-ink)" }}
+        className="h-3.5 w-3.5 shrink-0"
+      />
       <span>
-        <strong className="font-semibold">{label}:</strong> Modeled deterministically from
-        verified contractual rules for educational/forensic comparison — not an actual customer
-        billing record.
+        <strong style={{ color: "var(--sem-amber-ink)" }} className="font-medium">
+          {label}:
+        </strong>{" "}
+        Deterministic model from verified contractual rules — not an actual billing statement.
       </span>
     </div>
   );
@@ -294,12 +306,22 @@ export function ErrorAlert({ message, onDismiss }: { message: string; onDismiss?
   return (
     <div
       role="alert"
-      className="flex items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-xs text-rose-200"
+      style={{
+        backgroundColor: "var(--sem-rose-bg)",
+        borderColor: "var(--sem-rose-border)",
+        color: "var(--ink-primary)",
+      }}
+      className="flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-xs"
     >
-      <div className="flex items-start gap-2.5">
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+      <div className="flex items-start gap-2">
+        <AlertCircle
+          style={{ color: "var(--sem-rose-ink)" }}
+          className="mt-0.5 h-3.5 w-3.5 shrink-0"
+        />
         <div>
-          <strong className="font-semibold text-rose-100">Request Error: </strong>
+          <strong style={{ color: "var(--sem-rose-ink)" }} className="font-medium">
+            Error:{" "}
+          </strong>
           {message}
         </div>
       </div>
@@ -307,7 +329,8 @@ export function ErrorAlert({ message, onDismiss }: { message: string; onDismiss?
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 rounded px-2 py-0.5 text-[11px] font-medium text-rose-300 hover:bg-rose-900/50"
+          style={{ color: "var(--sem-rose-ink)" }}
+          className="shrink-0 rounded px-2 py-0.5 text-[11px] font-medium hover:underline"
         >
           Dismiss
         </button>
@@ -328,10 +351,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#24324A] bg-[#0F1624]/60 px-6 py-10 text-center">
-      {icon && <div className="mb-3 text-[#64748B]">{icon}</div>}
-      <h3 className="text-sm font-semibold text-[#F1F5F9]">{title}</h3>
-      <p className="mt-1 max-w-md text-xs text-[#94A3B8]">{description}</p>
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-hairline)] bg-[var(--bg-inset)] px-6 py-9 text-center">
+      {icon && <div className="mb-2.5 text-[var(--ink-muted)]">{icon}</div>}
+      <h3 className="text-xs font-semibold text-[var(--ink-primary)]">{title}</h3>
+      <p className="mt-1 max-w-md text-xs text-[var(--ink-secondary)]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -362,16 +385,16 @@ export function CopyButton({
     <button
       type="button"
       onClick={() => void handleCopy()}
-      className={`inline-flex items-center gap-1.5 rounded-lg border border-[#24324A] bg-[#162033] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] transition-colors hover:border-sky-500/50 hover:bg-[#1D2A42] ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] ${className}`}
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-emerald-400" />
-          <span className="text-emerald-300">{copiedLabel}</span>
+          <Check style={{ color: "var(--sem-emerald-ink)" }} className="h-3.5 w-3.5" />
+          <span style={{ color: "var(--sem-emerald-ink)" }}>{copiedLabel}</span>
         </>
       ) : (
         <>
-          <Copy className="h-3.5 w-3.5 text-[#94A3B8]" />
+          <Copy className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
           <span>{label}</span>
         </>
       )}

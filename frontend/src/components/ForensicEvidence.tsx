@@ -3,9 +3,12 @@ import {
   AlertOctagon,
   ArrowUpRight,
   Calculator,
+  ChevronDown,
+  ChevronRight,
   Code2,
   Cpu,
   Crop,
+  ExternalLink,
   ImageOff,
 } from "lucide-react";
 import type {
@@ -14,18 +17,24 @@ import type {
   EvidenceJumpTarget,
 } from "../types";
 import { Badge, Panel } from "./ui";
+import { Tilt3DCard } from "./Motion3D";
+import { shortHash } from "../utils/format";
 
 export type ConflictingClauseItem = ConflictingClauseFinding;
 
 /**
- * Renders an actual cropped PNG snippet fetched from PyMuPDF `/api/registry/documents/{id}/pages/{n}/crop`.
- * Displays an explicit unavailable state if the backend returns an error — never substitutes mock images.
+ * Renders an actual PyMuPDF cropped PNG inside a crisp white paper mat
+ * (`bg-white p-2 rounded-md border border-zinc-200`) wrapped in subtle 3D
+ * perspective lift/glare so real Indian bank PDF tables look sharp and forensic
+ * in both Dark and Light themes.
  */
 export function CroppedEvidenceImage({
   src,
   alt,
   pageNumber,
   bbox,
+  sha256,
+  sourceUrl,
   matchStrategy,
   isApproximateMatch,
   onClick,
@@ -35,6 +44,8 @@ export function CroppedEvidenceImage({
   alt: string;
   pageNumber: number;
   bbox?: [number, number, number, number] | number[] | null;
+  sha256?: string | null;
+  sourceUrl?: string | null;
   matchStrategy?: string | null;
   isApproximateMatch?: boolean;
   onClick?: () => void;
@@ -48,78 +59,116 @@ export function CroppedEvidenceImage({
 
   if (failed) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-dashed border-[#24324A] bg-[#080C14]/70 px-3 py-2 text-[11px] text-[#94A3B8]">
-        <ImageOff className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-        <span>Cropped PDF snippet unavailable for Page {pageNumber}.</span>
-      </div>
-    );
-  }
-
-  const content = (
-    <div
-      className={`overflow-hidden rounded-lg border bg-[#080C14] ${
-        isApproximateMatch ? "border-amber-500/40" : "border-sky-500/30"
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1C2940] bg-[#162033]/80 px-2.5 py-1.5 text-[10px]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-sky-300">
-            <Crop className="h-3 w-3" />
-            Cropped PDF Evidence · Page {pageNumber}
-          </span>
-          {isApproximateMatch && (
-            <span className="rounded bg-amber-950/80 px-1.5 py-0.5 font-semibold text-amber-300 ring-1 ring-inset ring-amber-500/40">
-              Approximate Match (Widened Crop)
-            </span>
-          )}
-          {matchStrategy && !isApproximateMatch && (
-            <span className="hidden rounded bg-[#080C14] px-1.5 py-0.5 mono text-[9px] text-[#94A3B8] sm:inline">
-              {matchStrategy}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 mono text-[#94A3B8] tabular-nums">
-          {matchStrategy && isApproximateMatch && (
-            <span className="hidden text-[9px] text-amber-300/80 sm:inline">{matchStrategy}</span>
-          )}
-          {bbox && bbox.length === 4 && (
-            <span className="hidden sm:inline">
-              bbox [{bbox.map((v) => Math.round(v)).join(", ")}]
-            </span>
-          )}
-          {onClick && (
-            <span className="inline-flex items-center gap-0.5 font-sans font-medium text-sky-400">
-              Full Page
-              <ArrowUpRight className="h-3 w-3" />
-            </span>
-          )}
-        </div>
-      </div>
-      <div className={`bg-[#0B1220] p-2 ${compact ? "max-h-44" : "max-h-72"} overflow-auto`}>
-        <img
-          src={src}
-          alt={alt}
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="mx-auto block h-auto max-w-full rounded border border-[#24324A] bg-white shadow"
+      <div className="flex items-center gap-2 rounded-md border border-dashed border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-[11px] text-[var(--ink-secondary)]">
+        <ImageOff
+          style={{ color: "var(--sem-amber-ink)" }}
+          className="h-3.5 w-3.5 shrink-0"
         />
+        <span>Cropped PDF exhibit unavailable for Page {pageNumber}.</span>
       </div>
-    </div>
-  );
-
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="block w-full text-left transition-opacity hover:opacity-95"
-      >
-        {content}
-      </button>
     );
   }
 
-  return content;
+  return (
+    <Tilt3DCard maxTilt={3.5} liftPx={2} className="rounded-lg">
+      <div
+        style={
+          isApproximateMatch
+            ? { borderColor: "var(--sem-amber-border)" }
+            : { borderColor: "var(--border-hairline)" }
+        }
+        className="surface-card overflow-hidden rounded-lg border"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[10px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 font-medium text-[var(--ink-primary)] mono tabular-nums">
+              <Crop className="h-3 w-3 text-[var(--ink-secondary)]" />
+              Exhibit · Page {pageNumber}
+            </span>
+            {sha256 && (
+              <span className="mono text-[var(--ink-muted)] tabular-nums">
+                {shortHash(sha256, 10)}
+              </span>
+            )}
+            {isApproximateMatch && (
+              <span
+                style={{
+                  backgroundColor: "var(--sem-amber-bg)",
+                  color: "var(--sem-amber-ink)",
+                  borderColor: "var(--sem-amber-border)",
+                }}
+                className="rounded border px-1.5 py-0.5 font-medium"
+              >
+                Approximate Match (Widened Crop)
+              </span>
+            )}
+            {matchStrategy && (
+              <span className="hidden rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 py-0.5 mono text-[9px] text-[var(--ink-secondary)] sm:inline">
+                {matchStrategy}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2.5 mono text-[var(--ink-muted)] tabular-nums">
+            {bbox && bbox.length === 4 && (
+              <span className="hidden sm:inline">
+                [{bbox.map((v) => Math.round(v)).join(", ")}]
+              </span>
+            )}
+            {sourceUrl && (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 font-sans text-[10px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] no-print"
+              >
+                Source
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            )}
+            {onClick && (
+              <button
+                type="button"
+                onClick={onClick}
+                className="inline-flex items-center gap-0.5 font-sans text-[10px] font-medium text-[var(--ink-primary)] hover:underline no-print"
+              >
+                Full Page
+                <ArrowUpRight className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        </div>
+        <div
+          className={`bg-[var(--bg-inset)] p-2.5 ${compact ? "max-h-44" : "max-h-72"} overflow-auto`}
+        >
+          <div
+            onClick={onClick}
+            role={onClick ? "button" : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onKeyDown={
+              onClick
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onClick();
+                    }
+                  }
+                : undefined
+            }
+            className={`mx-auto w-fit max-w-full rounded-md border border-zinc-200 bg-white p-2 shadow-sm ${
+              onClick ? "cursor-pointer transition-opacity hover:opacity-95" : ""
+            }`}
+          >
+            <img
+              src={src}
+              alt={alt}
+              onError={() => setFailed(true)}
+              className="block h-auto max-w-full"
+            />
+          </div>
+        </div>
+      </div>
+    </Tilt3DCard>
+  );
 }
 
 /**
@@ -154,16 +203,13 @@ export function ConflictingClausesAlert({
 
   return (
     <Panel
-      className={
-        hasBlocking
-          ? "border-rose-500/45 bg-rose-950/15"
-          : "border-amber-500/40 bg-amber-950/15"
-      }
+      style={{
+        borderColor: hasBlocking ? "var(--sem-rose-border)" : "var(--sem-amber-border)",
+      }}
       title={
         <span
-          className={`inline-flex items-center gap-2 ${
-            hasBlocking ? "text-rose-300" : "text-amber-300"
-          }`}
+          style={{ color: hasBlocking ? "var(--sem-rose-ink)" : "var(--sem-amber-ink)" }}
+          className="inline-flex items-center gap-2"
         >
           <AlertOctagon className="h-4 w-4 shrink-0" />
           {hasBlocking
@@ -177,46 +223,43 @@ export function ConflictingClausesAlert({
           : "Non-blocking document metadata inconsistency detected across PDF pages (e.g., header publication dates). Deterministic rule verification still executed normally."
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {conflicts.map((cf, idx) => {
           const targetDocId = cf.document_id ?? documentId ?? null;
           const blocking = isConflictBlocking(cf);
           return (
             <div
               key={`${cf.rule_a_id}-${cf.rule_b_id}-${idx}`}
-              className={`space-y-3 rounded-lg border bg-[#080C14]/85 p-3.5 text-xs ${
-                blocking ? "border-rose-500/35" : "border-amber-500/30"
-              }`}
+              className="space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={blocking ? "rose" : "amber"}>
                     {blocking
                       ? "Blocking Rule Conflict (Hard Abstention)"
                       : "Document Metadata Warning (Non-Blocking)"}
                   </Badge>
-                  <Badge tone="slate">{cf.finding_code || "CONFLICTING_CLAUSES"}</Badge>
-                  <span className="mono text-[11px] text-[#94A3B8]">
+                  <Badge tone="neutral">{cf.finding_code || "CONFLICTING_CLAUSES"}</Badge>
+                  <span className="mono text-[11px] text-[var(--ink-muted)]">
                     {cf.conflict_dimension} · {cf.rule_type}
                   </span>
                 </div>
                 <span
-                  className={`mono text-[11px] tabular-nums ${
-                    blocking ? "text-rose-300" : "text-amber-300"
-                  }`}
+                  style={{ color: blocking ? "var(--sem-rose-ink)" : "var(--sem-amber-ink)" }}
+                  className="mono text-[11px] tabular-nums"
                 >
                   Page {cf.page_a} vs. Page {cf.page_b}
                 </span>
               </div>
 
-              <p className="text-[#F1F5F9] leading-relaxed">{cf.summary}</p>
+              <p className="leading-relaxed text-[var(--ink-secondary)]">{cf.summary}</p>
 
               <div className="grid gap-3 md:grid-cols-2">
                 {/* Clause A */}
-                <div className="space-y-2 rounded-lg border border-[#24324A] bg-[#0F1624] p-3">
+                <div className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="mono text-[11px] font-semibold text-sky-300">
-                      Clause A · Page {cf.page_a} ({cf.rule_a_id})
+                    <span className="mono text-[11px] font-medium text-[var(--ink-primary)] tabular-nums">
+                      Clause A · Page {cf.page_a}
                     </span>
                     {onJumpToEvidence && targetDocId && (
                       <button
@@ -228,17 +271,17 @@ export function ConflictingClausesAlert({
                             quote: cf.quote_a,
                           })
                         }
-                        className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline no-print"
+                        className="inline-flex items-center gap-0.5 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] no-print"
                       >
                         Page {cf.page_a}
                         <ArrowUpRight className="h-3 w-3" />
                       </button>
                     )}
                   </div>
-                  <div className="rounded border border-rose-500/25 bg-rose-950/25 px-2.5 py-1.5 mono text-[11px] text-rose-200">
-                    Value A: {cf.value_a}
+                  <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 mono text-[11px] text-[var(--ink-primary)]">
+                    {cf.value_a}
                   </div>
-                  <blockquote className="border-l-2 border-rose-400/50 pl-2.5 mono text-[11px] text-[#CBD5E1]">
+                  <blockquote className="border-l-2 border-[var(--border-strong)] pl-2.5 mono text-[11px] text-[var(--ink-secondary)]">
                     “{cf.quote_a}”
                   </blockquote>
                   {cf.crop_url_a && (
@@ -262,10 +305,10 @@ export function ConflictingClausesAlert({
                 </div>
 
                 {/* Clause B */}
-                <div className="space-y-2 rounded-lg border border-[#24324A] bg-[#0F1624] p-3">
+                <div className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="mono text-[11px] font-semibold text-amber-300">
-                      Clause B · Page {cf.page_b} ({cf.rule_b_id})
+                    <span className="mono text-[11px] font-medium text-[var(--ink-primary)] tabular-nums">
+                      Clause B · Page {cf.page_b}
                     </span>
                     {onJumpToEvidence && targetDocId && (
                       <button
@@ -277,17 +320,17 @@ export function ConflictingClausesAlert({
                             quote: cf.quote_b,
                           })
                         }
-                        className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline no-print"
+                        className="inline-flex items-center gap-0.5 text-[11px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] no-print"
                       >
                         Page {cf.page_b}
                         <ArrowUpRight className="h-3 w-3" />
                       </button>
                     )}
                   </div>
-                  <div className="rounded border border-amber-500/25 bg-amber-950/25 px-2.5 py-1.5 mono text-[11px] text-amber-200">
-                    Value B: {cf.value_b}
+                  <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 mono text-[11px] text-[var(--ink-primary)]">
+                    {cf.value_b}
                   </div>
-                  <blockquote className="border-l-2 border-amber-400/50 pl-2.5 mono text-[11px] text-[#CBD5E1]">
+                  <blockquote className="border-l-2 border-[var(--border-strong)] pl-2.5 mono text-[11px] text-[var(--ink-secondary)]">
                     “{cf.quote_b}”
                   </blockquote>
                   {cf.crop_url_b && (
@@ -321,23 +364,24 @@ export function ConflictingClausesAlert({
 type TransparencyTab = "trace" | "compiled" | "raw";
 
 /**
- * Tabbed Compiler & Execution Transparency Inspector:
- * (a) Step-by-Step Python Decimal Calculation Trace
- * (b) Compiled Pydantic Rule Schema JSON
- * (c) Raw Extracted Gemini JSON
+ * Smooth collapsible 3-tab Compiler & Execution Transparency Inspector:
+ * (a) Decimal Trace (b) Compiled Pydantic Rule (c) Raw Gemini JSON
  */
 export function ExecutionTransparencyInspector({
   calculationSteps,
   compiledRuleSchema,
   rawExtractedRuleJson,
   roundingPolicyText,
+  defaultExpanded = true,
 }: {
   calculationSteps: CalculationStep[];
   compiledRuleSchema?: Record<string, unknown> | null;
   rawExtractedRuleJson?: Record<string, unknown> | null;
   roundingPolicyText: string;
+  defaultExpanded?: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<TransparencyTab>("trace");
+  const [expanded, setExpanded] = useState<boolean>(defaultExpanded);
 
   const hasAny =
     calculationSteps.length > 0 ||
@@ -347,29 +391,39 @@ export function ExecutionTransparencyInspector({
   if (!hasAny) return null;
 
   return (
-    <Panel
-      title={
-        <span className="inline-flex items-center gap-2">
-          <Calculator className="h-4 w-4 text-sky-400" />
-          Compiler &amp; Execution Transparency Inspector
-        </span>
-      }
-      subtitle={roundingPolicyText}
-      actions={
+    <section className="print-surface surface-card min-w-0 overflow-hidden rounded-lg border">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-2.5">
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="inline-flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-[var(--ink-primary)] hover:opacity-80"
+        >
+          {expanded ? (
+            <ChevronDown className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+          )}
+          Compiler &amp; Execution Inspector
+        </button>
+
         <div
           role="tablist"
           aria-label="Compiler and execution transparency views"
-          className="inline-flex rounded-lg border border-[#24324A] bg-[#080C14] p-0.5 text-xs"
+          className="inline-flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-0.5 text-xs no-print"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "trace"}
-            onClick={() => setActiveTab("trace")}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            onClick={() => {
+              setActiveTab("trace");
+              setExpanded(true);
+            }}
+            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
               activeTab === "trace"
-                ? "bg-[#162033] text-sky-300"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
             }`}
           >
             <Calculator className="h-3 w-3" />
@@ -379,11 +433,14 @@ export function ExecutionTransparencyInspector({
             type="button"
             role="tab"
             aria-selected={activeTab === "compiled"}
-            onClick={() => setActiveTab("compiled")}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            onClick={() => {
+              setActiveTab("compiled");
+              setExpanded(true);
+            }}
+            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
               activeTab === "compiled"
-                ? "bg-[#162033] text-emerald-300"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
             }`}
           >
             <Cpu className="h-3 w-3" />
@@ -393,89 +450,102 @@ export function ExecutionTransparencyInspector({
             type="button"
             role="tab"
             aria-selected={activeTab === "raw"}
-            onClick={() => setActiveTab("raw")}
-            className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            onClick={() => {
+              setActiveTab("raw");
+              setExpanded(true);
+            }}
+            className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
               activeTab === "raw"
-                ? "bg-[#162033] text-indigo-300"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink-secondary)]"
             }`}
           >
             <Code2 className="h-3 w-3" />
             Raw Gemini JSON
           </button>
         </div>
-      }
-    >
-      {activeTab === "trace" && (
-        <>
-          {calculationSteps.length === 0 ? (
-            <p className="text-xs text-[#94A3B8]">
-              No numerical calculation steps executed (scenario abstained or lacked required inputs).
-            </p>
-          ) : (
-            <ol className="space-y-2.5">
-              {calculationSteps.map((step, idx) => (
-                <li
-                  key={idx}
-                  className="rounded-lg border border-[#1C2940] bg-[#080C14]/80 p-3 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[#F1F5F9]">
-                      {idx + 1}. {step.step}
-                    </span>
-                    <span className="rounded bg-sky-950/70 px-2 py-0.5 mono font-semibold text-sky-300 tabular-nums">
-                      {step.value}
-                    </span>
-                  </div>
-                  {step.description && (
-                    <div className="mt-1 text-[11px] text-[#CBD5E1]">{step.description}</div>
-                  )}
-                  <div className="mt-1 break-words mono text-[11px] text-[#94A3B8]">
-                    {step.formula}
-                  </div>
-                  {(step.rule_id || step.evidence_ids.length > 0) && (
-                    <div className="mt-1.5 flex flex-wrap gap-2 break-all mono text-[10px] text-[#64748B]">
-                      {step.rule_id && <span>rule: {step.rule_id}</span>}
-                      {step.evidence_ids.length > 0 && (
-                        <span>evidence: {step.evidence_ids.join(", ")}</span>
-                      )}
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
-      )}
+      </div>
 
-      {activeTab === "compiled" && (
-        <>
-          {compiledRuleSchema ? (
-            <pre className="max-h-96 overflow-auto rounded-lg border border-[#1C2940] bg-[#080C14] p-3.5 mono text-[11px] leading-relaxed text-emerald-200">
-              {JSON.stringify(compiledRuleSchema, null, 2)}
-            </pre>
-          ) : (
-            <p className="text-xs text-[#94A3B8]">
-              No compiled Pydantic rule schema was attached to this verification result.
-            </p>
-          )}
-        </>
-      )}
+      <div className="accordion-grid" data-open={expanded ? "true" : "false"}>
+        <div className="accordion-inner">
+          <div className="space-y-3 p-4">
+            <p className="text-[11px] text-[var(--ink-muted)]">{roundingPolicyText}</p>
 
-      {activeTab === "raw" && (
-        <>
-          {rawExtractedRuleJson ? (
-            <pre className="max-h-96 overflow-auto rounded-lg border border-[#1C2940] bg-[#080C14] p-3.5 mono text-[11px] leading-relaxed text-indigo-200">
-              {JSON.stringify(rawExtractedRuleJson, null, 2)}
-            </pre>
-          ) : (
-            <p className="text-xs text-[#94A3B8]">
-              No raw Gemini extracted rule JSON was recorded for this rule (re-run live extraction to
-              capture full raw Gemini output).
-            </p>
-          )}
-        </>
-      )}
-    </Panel>
+            {activeTab === "trace" && (
+              <>
+                {calculationSteps.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No numerical calculation steps executed (scenario abstained or lacked required
+                    inputs).
+                  </p>
+                ) : (
+                  <ol className="space-y-2">
+                    {calculationSteps.map((step, idx) => (
+                      <li
+                        key={idx}
+                        className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-[var(--ink-primary)]">
+                            {idx + 1}. {step.step}
+                          </span>
+                          <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-0.5 mono font-semibold text-[var(--ink-primary)] tabular-nums">
+                            {step.value}
+                          </span>
+                        </div>
+                        {step.description && (
+                          <div className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                            {step.description}
+                          </div>
+                        )}
+                        <div className="mt-1 break-words mono text-[11px] text-[var(--ink-muted)]">
+                          {step.formula}
+                        </div>
+                        {(step.rule_id || step.evidence_ids.length > 0) && (
+                          <div className="mt-1.5 flex flex-wrap gap-2 break-all mono text-[10px] text-[var(--ink-muted)]">
+                            {step.rule_id && <span>rule: {step.rule_id}</span>}
+                            {step.evidence_ids.length > 0 && (
+                              <span>evidence: {step.evidence_ids.join(", ")}</span>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </>
+            )}
+
+            {activeTab === "compiled" && (
+              <>
+                {compiledRuleSchema ? (
+                  <pre className="max-h-96 overflow-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 mono text-[11px] leading-relaxed text-[var(--ink-primary)]">
+                    {JSON.stringify(compiledRuleSchema, null, 2)}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No compiled Pydantic rule schema was attached to this verification result.
+                  </p>
+                )}
+              </>
+            )}
+
+            {activeTab === "raw" && (
+              <>
+                {rawExtractedRuleJson ? (
+                  <pre className="max-h-96 overflow-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3.5 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
+                    {JSON.stringify(rawExtractedRuleJson, null, 2)}
+                  </pre>
+                ) : (
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    No raw Gemini extracted rule JSON was recorded for this rule.
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

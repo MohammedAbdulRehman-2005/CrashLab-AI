@@ -21,8 +21,10 @@ from backend.acquisition.service import EvidenceAcquisitionService
 from backend.api import (
     charge_verifier,
     compiler,
+    dossier,
     evaluation,
     health,
+    intake,
     interpreter,
     registry,
     regulatory,
@@ -178,6 +180,12 @@ class PiiInputGuardMiddleware:
             await self.app(scope, receive, send)
             return
 
+        # Exempt multimodal redacted intake so JSON payloads reach intake_parser's
+        # deterministic pre-LLM scrub_intake_text() and 5 MiB image cap.
+        if path.rstrip("/") == "/api/charge-verifier/parse-intake":
+            await self.app(scope, receive, send)
+            return
+
         headers = {
             k.decode("latin1").lower(): v.decode("latin1")
             for k, v in scope.get("headers", [])
@@ -305,6 +313,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.acquisition_service = EvidenceAcquisitionService(settings, app.state.registry)
     app.state.compiler_pipeline = ContractCompilerPipeline(settings, app.state.registry)
     app.state.rate_limit_controller = rate_limit_controller
+    app.state.recent_verifications = {}
 
     # Middleware order (last added runs outermost):
     # SecurityHeaders -> CORS -> RateLimit -> PiiInputGuard -> FastAPI routes
@@ -324,6 +333,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.include_router(compiler.router)
     app.include_router(interpreter.router)
     app.include_router(charge_verifier.router)
+    app.include_router(intake.router)
+    app.include_router(dossier.router)
     app.include_router(simulator.router)
     app.include_router(time_machine.router)
     app.include_router(regulatory.router)
