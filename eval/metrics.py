@@ -799,6 +799,9 @@ def build_evaluation_summary(
     compiler_version: str = COMPILER_VERSION,
     evaluation_phase: str = EVALUATION_PHASE,
     previous_baseline_run_id: str | None = PREVIOUS_BASELINE_RUN_ID,
+    include_selective_prediction: bool = False,
+    bootstrap_resamples: int = 1000,
+    bootstrap_seed: int = 20261229,
 ) -> dict[str, Any]:
     """Build machine-readable `latest_summary.json` matching `/api/evaluation/latest`."""
     system_ids = [s for s in ("A", "B", "C", "D") if any(r.system_id == s for r in records)]
@@ -842,7 +845,7 @@ def build_evaluation_summary(
                 }
             )
 
-    return {
+    summary: dict[str, Any] = {
         "status": "measured",
         "compiler_version": compiler_version,
         "evaluation_phase": evaluation_phase,
@@ -867,6 +870,18 @@ def build_evaluation_summary(
         "failure_categories": failure_categories_by_sys,
         "unsupported_cases": unsupported_summary,
     }
+    if include_selective_prediction and records:
+        summary["selective_prediction"] = build_selective_prediction_summary(
+            records,
+            n_resamples=bootstrap_resamples,
+            seed=bootstrap_seed,
+            metadata={
+                "run_id": run_id,
+                "dataset_version": dataset_version,
+                "compiler_version": compiler_version,
+            },
+        )
+    return summary
 
 
 CSV_COLUMNS: tuple[str, ...] = (
@@ -921,3 +936,67 @@ def render_cases_csv(records: list[CaseRunRecord]) -> str:
     for r in records:
         writer.writerow(r.model_dump(mode="json"))
     return buf.getvalue()
+
+
+def compute_system_selective_metrics(
+    system_id: str,
+    records: list[CaseRunRecord],
+    *,
+    num_bins: int = 10,
+    n_resamples: int = 1000,
+    seed: int = 20261229,
+) -> dict[str, Any]:
+    """Compute AURC/E-AURC, calibration (ECE/MCE/Brier), and bootstrap CIs for one system."""
+    from eval.selective_prediction import (
+        SystemSelectivePredictionBundle,
+        compute_aurc_metrics,
+        compute_calibration_metrics,
+        compute_system_bootstrap_cis,
+    )
+
+    bundle = SystemSelectivePredictionBundle(
+        system_id=system_id,
+        label=SYSTEM_LABELS.get(system_id, f"System {system_id}"),
+        aurc_metrics=compute_aurc_metrics(records),
+        calibration=compute_calibration_metrics(records, num_bins=num_bins, answered_only=True),
+        bootstrap_cis=compute_system_bootstrap_cis(
+            records,
+            system_id=system_id,
+            n_resamples=n_resamples,
+            seed=seed,
+        ),
+    )
+    return bundle.model_dump(mode="json")
+
+
+def build_selective_prediction_summary(
+    records: list[CaseRunRecord],
+    *,
+    pairs: list[tuple[str, str]] | None = None,
+    n_resamples: int = 1000,
+    seed: int = 20261229,
+    num_bins: int = 10,
+    metadata: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Compute multi-system selective prediction, calibration & paired significance summary."""
+    from eval.selective_prediction import build_selective_prediction_report
+
+    records_by_system: dict[str, list[CaseRunRecord]] = {}
+    for sid in ("A", "B", "C", "D"):
+        sys_recs = [r for r in records if r.system_id == sid]
+        if sys_recs:
+            records_by_system[sid] = sys_recs
+    # Preserve any non-standard ablation system_ids if passed as dicts/records
+    for r in records:
+        if r.system_id not in records_by_system:
+            records_by_system[r.system_id] = [x for x in records if x.system_id == r.system_id]
+
+    report = build_selective_prediction_report(
+        records_by_system,
+        pairs=pairs,
+        n_resamples=n_resamples,
+        seed=seed,
+        num_bins=num_bins,
+        metadata=metadata,
+    )
+    return report.model_dump(mode="json")
