@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\small
+\caption{Controlled model-vs-architecture ablation on CFCR-Bench-v2-Blind ($N=56$ unseen OOD cases across 3 issuers; frozen compiler \texttt{compiler-v1.2-frozen}; 95\% paired bootstrap CIs, $B=1000$).}
+\label{tab:phase2_blind_ablation}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+System & E2E Acc $\uparrow$ & Cond. Acc $\uparrow$ & Ans. Cov $\uparrow$ & FPR $\downarrow$ & AURC $\downarrow$ & E-AURC $\downarrow$ & Cov@0\%R $\uparrow$ & Risk@80\%$_{\text{ans}}$ $\downarrow$ & ECE $\downarrow$ \\
+\midrule
+A\_frontier (Carbon Direct QA) & \textbf{98.2\%} {\scriptsize [94.6, 100.0]} & \textbf{100.0\%} {\scriptsize [100.0, 100.0]} & 97.2\% {\scriptsize [90.9, 100.0]} & \textbf{0.0\%} {\scriptsize [0.0, 0.0]} & \textbf{0.0000} & \textbf{0.0000} & \textbf{62.5\%} & \textbf{0.0\%} & 0.3709 \\
+A\_fast (Helium Direct QA) & 96.4\% {\scriptsize [91.1, 100.0]} & 94.7\% {\scriptsize [86.7, 100.0]} & \textbf{100.0\%} {\scriptsize [100.0, 100.0]} & 5.6\% {\scriptsize [0.0, 13.5]} & 0.0039 & 0.0025 & 57.1\% & \textbf{0.0\%} & 0.3533 \\
+B\_fast (Helium Struct.+Dec.) & 58.9\%$^{**}$ {\scriptsize [46.4, 71.4]} & 55.0\% {\scriptsize [40.0, 71.1]} & 86.1\% {\scriptsize [73.3, 96.9]} & 33.3\% {\scriptsize [18.2, 48.6]} & 0.2886 & 0.1981 & 0.0\% & 27.1\% & \textbf{0.1230} \\
+C\_fast (Helium Compiler) & 69.6\%$^{**}$ {\scriptsize [57.1, 80.4]} & 82.6\% {\scriptsize [65.2, 96.0]} & 63.9\% {\scriptsize [48.6, 79.0]} & 2.8\% {\scriptsize [0.0, 9.7]} & 0.0242 & 0.0161 & 10.7\% & --- & 0.1317 \\
+D\_full (Helium+Carbon Full) & 69.6\%$^{**}$ {\scriptsize [57.1, 80.4]} & 82.6\% {\scriptsize [65.2, 96.0]} & 63.9\% {\scriptsize [48.6, 79.0]} & 2.8\% {\scriptsize [0.0, 9.7]} & 0.0242 & 0.0161 & 10.7\% & --- & 0.1317 \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\begin{minipage}{\linewidth}\footnotesize
+\textit{Notes:} `---' indicates target coverage exceeds the system's operating maximum coverage (never extrapolated).
+Exact two-sided McNemar's test vs.\ A\_frontier: $^{*}p<0.05$, $^{**}p<0.01$.
+\end{minipage}
+\end{table}
