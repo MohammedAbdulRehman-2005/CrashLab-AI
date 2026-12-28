@@ -1,0 +1,34 @@
+# Prevent secrets, local venvs, build caches, and ephemeral/WAL artifacts from entering Docker context
+# NOTE: data/registry.db, data/documents/ (8 real official PDFs), and eval/results/ (v1.0 + v1.1) ARE intentionally bundled.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+
+.venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+
+node_modules
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# Exclude ephemeral caches & SQLite WAL/SHM sidecars; page PNGs render lazily on demand.
+data/pages/
+data/reports/
+data/tmp/
+data/*.db-wal
+data/*.db-shm
+
+.vscode
+.idea
+Thumbs.db
+.DS_Store

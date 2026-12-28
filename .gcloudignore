@@ -1,0 +1,37 @@
+# Google Cloud Build / `gcloud run deploy --source .` upload exclusions.
+# Mirrors .dockerignore WITHOUT `#!include:.gitignore` so that data/registry.db,
+# data/documents/ (all 8 real official PDFs), and eval/results/ (v1.0 + v1.1)
+# ARE uploaded to Cloud Build while secrets, venvs, node_modules, and ephemeral
+# page PNG caches are excluded.
+
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+data/pages/
+data/reports/
+data/tmp/
+data/*.db-wal
+data/*.db-shm
+
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

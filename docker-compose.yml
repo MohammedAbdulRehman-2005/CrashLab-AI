@@ -1,0 +1,27 @@
+services:
+  crashlab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      - CRASHLAB_ENV=development
+      - CRASHLAB_TRUST_PROXY_HEADERS=false
+      - CRASHLAB_RATE_LIMIT_ENABLED=true
+      - CRASHLAB_MAX_CONCURRENT_EXPENSIVE=4
+      - PORT=8080
+    volumes:
+      - ./data:/app/data
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m
+    read_only: false
+    mem_limit: 2g
+    cpus: "2.0"
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

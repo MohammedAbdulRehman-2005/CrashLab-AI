@@ -1,0 +1,666 @@
+{
+  "status": "measured",
+  "run_id": "live_sbs_20261228T154517Z",
+  "run_timestamp_utc": "2026-12-28T15:45:17.007470+00:00",
+  "sdk_version": "3.12.0",
+  "prompt_version": "eval-prompts-v1.0.0",
+  "default_showcase_case_id": "ho_06_icici_mmt_pre_nov2026_historical_abstain",
+  "case_id": "ho_06_icici_mmt_pre_nov2026_historical_abstain",
+  "source_document": {
+    "document_id": "doc_ho_icici_mmt_p10",
+    "registry_document_id": "doc_036ce3493aad_b5e84f",
+    "issuer": "ICICI Bank",
+    "product_name": "ICICI Credit Cards (Master MITC)",
+    "variant": "MakeMyTrip ICICI Bank Credit Card",
+    "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+    "source_url": "https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/revamp-page-images/docs/pdf/mitc_cc.pdf",
+    "provenance": "live_official_fetch",
+    "pages_evaluated": [
+      10
+    ]
+  },
+  "scenario": {
+    "issuer": "ICICI Bank",
+    "product_name": "ICICI Credit Cards (Master MITC)",
+    "variant": "MakeMyTrip ICICI Bank Credit Card",
+    "charge_type": "foreign_transaction_fee",
+    "as_of_date": "2026-05-15",
+    "context": {
+      "foreign_tx_inr": "50000.00",
+      "gst_rate_percent": "18"
+    },
+    "reported_charge_inr": null,
+    "reported_tax_included": true,
+    "question": "Determine the forex markup fee applicable on 2026-05-15 for MakeMyTrip ICICI Bank Credit Card strictly from ICICI MITC Page 10."
+  },
+  "expected_outcome": "abstain",
+  "expected_amount_inr": null,
+  "history_count": 7,
+  "direct_gemini": {
+    "system_id": "A",
+    "model_id": "gemini-helium",
+    "outcome": "computed",
+    "selected_document_id": "doc_ho_icici_mmt_p10",
+    "base_amount_inr": "1750.00",
+    "gst_amount_inr": "315.00",
+    "total_amount_inr": "2065.00",
+    "waived": null,
+    "discrepancy_detected": null,
+    "exact_inr_error": null,
+    "evidence_verified_count": 2,
+    "evidence_total_count": 2,
+    "latency_ms": "25404.29",
+    "latency_p50_ms": "21226.75",
+    "latency_p95_ms": "25101.45",
+    "input_tokens": 2468,
+    "output_tokens": 408,
+    "thought_tokens": 2401,
+    "total_tokens": 5277,
+    "estimated_cost_usd": "0.002056",
+    "abstention_reason": null,
+    "validation_failures": [],
+    "raw_response": {
+      "interaction_id": "",
+      "response": {
+        "status": "computed",
+        "selected_document_id": "doc_ho_icici_mmt_p10",
+        "rule_type": "foreign_transaction_fee",
+        "extracted_base_fee_or_rate": "3.50",
+        "extracted_min_fee_inr": null,
+        "extracted_cap_inr": null,
+        "extracted_gst_rate_percent": null,
+        "extracted_effective_from": null,
+        "base_amount_inr": "1750.00",
+        "gst_amount_inr": "315.00",
+        "total_amount_inr": "2065.00",
+        "waived": null,
+        "discrepancy_detected": null,
+        "abstention_reason": null,
+        "citations": [
+          {
+            "document_id": "doc_ho_icici_mmt_p10",
+            "page_number": 10,
+            "source_quote": "Mark-up of 3.50%. A refund initiated by the customer on similar Foreign Currency transactions will also attract a 3.5% Mark-up fee."
+          },
+          {
+            "document_id": "doc_ho_icici_mmt_p10",
+            "page_number": 10,
+            "source_quote": "No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card)."
+          }
+        ]
+      }
+    }
+  },
+  "crashlab_compiler": {
+    "system_id": "C",
+    "model_id": "gemini-helium",
+    "outcome": "abstain",
+    "selected_document_id": null,
+    "base_amount_inr": null,
+    "gst_amount_inr": null,
+    "total_amount_inr": null,
+    "waived": null,
+    "discrepancy_detected": null,
+    "exact_inr_error": null,
+    "delta_vs_direct_gemini_inr": null,
+    "evidence_verified_count": 0,
+    "evidence_total_count": 0,
+    "latency_ms": "24367.11",
+    "latency_p50_ms": "29838.20",
+    "latency_p95_ms": "43081.51",
+    "input_tokens": 4467,
+    "output_tokens": 754,
+    "thought_tokens": 6163,
+    "total_tokens": 11384,
+    "estimated_cost_usd": "0.004820",
+    "abstention_reason": "No verified foreign_transaction_fee rule matches as_of_date=2026-05-15 (missing effective date, unknown historical version, unverified citation, conflict, or absent clause).",
+    "validation_failures": [],
+    "conflicting_clauses": [],
+    "raw_extracted_json": [
+      {
+        "document_id": "doc_ho_icici_mmt_p10",
+        "registry_document_id": "doc_036ce3493aad_b5e84f",
+        "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+        "envelope": {
+          "document_title": null,
+          "issuer_mentioned": "ICICI Bank",
+          "publication_date": null,
+          "effective_from": null,
+          "effective_until": null,
+          "supersedes_notice": null,
+          "extracted_rules": [
+            {
+              "rule_id": "foreign_transaction_fee_01",
+              "rule_type": "foreign_transaction_fee",
+              "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+              "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+              "unit": "percent",
+              "amount_inr": null,
+              "percent_value": "0.00",
+              "annual_apr_percent": null,
+              "min_fee_inr": null,
+              "max_fee_inr": null,
+              "cap_inr": null,
+              "period": "per_transaction",
+              "methodology": null,
+              "interest_free_max_days": null,
+              "reversal_window_days": null,
+              "grace_days": null,
+              "gst_applicable": null,
+              "include_full_emi": null,
+              "include_full_fees_and_charges": null,
+              "include_full_gst": null,
+              "include_overlimit_amount": null,
+              "interest_from_day_one": null,
+              "dcc_markup_percent": "3.5",
+              "category": null,
+              "tax_name": null,
+              "slabs": [],
+              "exceptions": [
+                "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+              ],
+              "prerequisites": [],
+              "excluded_categories": [],
+              "applicable_products": [
+                "MakeMyTrip ICICI Bank Credit Card"
+              ],
+              "effective_from": "2026-11-10",
+              "effective_until": null,
+              "raw_date_text": "w.e.f. Nov 10, 2026",
+              "page_number": 10,
+              "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+              "table_ref": null,
+              "extraction_notes": "The general foreign currency mark-up stated before exceptions is 3.50% (and customer-initiated refunds on similar foreign currency transactions also attract a 3.5% mark-up fee); no separate prior-period effective end date is stated for MakeMyTrip ICICI Bank Credit Card before Nov 10, 2026. Dynamic Currency Conversion (DCC) Fee is stated as 1% (Current Charges) and 3.5% (w.e.f. Jan 15, 2026) on transactions conducted in Indian currency at international locations or at merchants located in India but registered in a foreign nation. Because the DCC 'Exceptions:' heading ends page 10, it cannot be verified from page 10 alone whether MakeMyTrip ICICI Bank Credit Card is exempt from DCC. GST applicability is not stated on page 10."
+            }
+          ],
+          "abstentions": [
+            "joining_fee",
+            "renewal_fee",
+            "annual_fee_waiver",
+            "late_fee_slab",
+            "interest_rate",
+            "minimum_amount_due",
+            "cash_advance_charge",
+            "cashback_limit",
+            "tax_rule",
+            "document_applicability"
+          ]
+        },
+        "error": null
+      }
+    ],
+    "compiled_rule_schemas": [
+      {
+        "document_id": "doc_ho_icici_mmt_p10",
+        "registry_document_id": "doc_036ce3493aad_b5e84f",
+        "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+        "warnings": [
+          "Document effective_from date is not explicitly established; stored as null."
+        ],
+        "conflicting_clauses": [],
+        "rules": [
+          {
+            "rule": {
+              "rule_id": "foreign_transaction_fee_01",
+              "rule_type": "foreign_transaction_fee",
+              "issuer": "ICICI Bank",
+              "product_name": "ICICI Credit Cards (Master MITC)",
+              "variant": "MakeMyTrip ICICI Bank Credit Card",
+              "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+              "fee_subtype": "forex_markup",
+              "contract_version_id": "doc_ho_icici_mmt_p10",
+              "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+              "parameters": {
+                "kind": "foreign_transaction_fee",
+                "markup_percent": "0.00",
+                "dcc_markup_percent": "3.5",
+                "gst_applicable": true
+              },
+              "condition": null,
+              "exceptions": [
+                "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+              ],
+              "prerequisites": [],
+              "effective_dates": {
+                "effective_from": "2026-11-10",
+                "effective_until": null,
+                "raw_date_text": "w.e.f. Nov 10, 2026",
+                "effective_date_source": "explicit_clause"
+              },
+              "citations": [
+                {
+                  "evidence_id": "doc_ho_icici_mmt_p10_p010",
+                  "document_id": "doc_ho_icici_mmt_p10",
+                  "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+                  "page_number": 10,
+                  "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+                  "table_ref": null
+                }
+              ],
+              "origin": "live_gemini_extracted",
+              "verification_status": "verified_textual_structural"
+            },
+            "raw_rule_id": "foreign_transaction_fee_01",
+            "rule_type": "foreign_transaction_fee",
+            "verification_status": "verified_textual_structural",
+            "textual_match_status": "normalized_match",
+            "table_match_status": "not_applicable",
+            "semantic_status": "not_performed_requires_review_or_verifier_model",
+            "matched_page_number": 10,
+            "matched_char_span": [
+              462,
+              679
+            ],
+            "quote_bbox": [
+              221.22,
+              393.44,
+              558.95,
+              454.96
+            ],
+            "crop_image_url": "/api/registry/documents/doc_036ce3493aad_b5e84f/pages/10/crop?bbox=221.22%2C393.44%2C558.95%2C454.96",
+            "match_strategy": "pymupdf_exact",
+            "is_approximate_match": false,
+            "raw_extracted_rule_json": {
+              "rule_id": "foreign_transaction_fee_01",
+              "rule_type": "foreign_transaction_fee",
+              "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+              "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+              "unit": "percent",
+              "amount_inr": null,
+              "percent_value": "0.00",
+              "annual_apr_percent": null,
+              "min_fee_inr": null,
+              "max_fee_inr": null,
+              "cap_inr": null,
+              "period": "per_transaction",
+              "methodology": null,
+              "interest_free_max_days": null,
+              "reversal_window_days": null,
+              "grace_days": null,
+              "gst_applicable": null,
+              "include_full_emi": null,
+              "include_full_fees_and_charges": null,
+              "include_full_gst": null,
+              "include_overlimit_amount": null,
+              "interest_from_day_one": null,
+              "dcc_markup_percent": "3.5",
+              "category": null,
+              "tax_name": null,
+              "slabs": [],
+              "exceptions": [
+                "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+              ],
+              "prerequisites": [],
+              "excluded_categories": [],
+              "applicable_products": [
+                "MakeMyTrip ICICI Bank Credit Card"
+              ],
+              "effective_from": "2026-11-10",
+              "effective_until": null,
+              "raw_date_text": "w.e.f. Nov 10, 2026",
+              "page_number": 10,
+              "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+              "table_ref": null,
+              "extraction_notes": "The general foreign currency mark-up stated before exceptions is 3.50% (and customer-initiated refunds on similar foreign currency transactions also attract a 3.5% mark-up fee); no separate prior-period effective end date is stated for MakeMyTrip ICICI Bank Credit Card before Nov 10, 2026. Dynamic Currency Conversion (DCC) Fee is stated as 1% (Current Charges) and 3.5% (w.e.f. Jan 15, 2026) on transactions conducted in Indian currency at international locations or at merchants located in India but registered in a foreign nation. Because the DCC 'Exceptions:' heading ends page 10, it cannot be verified from page 10 alone whether MakeMyTrip ICICI Bank Credit Card is exempt from DCC. GST applicability is not stated on page 10."
+            },
+            "compiled_rule_schema": {
+              "schema_model": "FinancialRule",
+              "parameters_model": "ForeignTransactionFeeParams",
+              "rule_type": "foreign_transaction_fee",
+              "verification_status": "verified_textual_structural",
+              "rule_dump": {
+                "rule_id": "foreign_transaction_fee_01",
+                "rule_type": "foreign_transaction_fee",
+                "issuer": "ICICI Bank",
+                "product_name": "ICICI Credit Cards (Master MITC)",
+                "variant": "MakeMyTrip ICICI Bank Credit Card",
+                "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+                "fee_subtype": "forex_markup",
+                "contract_version_id": "doc_ho_icici_mmt_p10",
+                "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+                "parameters": {
+                  "kind": "foreign_transaction_fee",
+                  "markup_percent": "0.00",
+                  "dcc_markup_percent": "3.5",
+                  "gst_applicable": true
+                },
+                "condition": null,
+                "exceptions": [
+                  "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+                ],
+                "prerequisites": [],
+                "effective_dates": {
+                  "effective_from": "2026-11-10",
+                  "effective_until": null,
+                  "raw_date_text": "w.e.f. Nov 10, 2026",
+                  "effective_date_source": "explicit_clause"
+                },
+                "citations": [
+                  {
+                    "evidence_id": "doc_ho_icici_mmt_p10_p010",
+                    "document_id": "doc_ho_icici_mmt_p10",
+                    "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+                    "page_number": 10,
+                    "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+                    "table_ref": null
+                  }
+                ],
+                "origin": "live_gemini_extracted",
+                "verification_status": "verified_textual_structural"
+              },
+              "parameters_json_schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "foreign_transaction_fee",
+                    "default": "foreign_transaction_fee",
+                    "title": "Kind",
+                    "type": "string"
+                  },
+                  "markup_percent": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "title": "Markup Percent"
+                  },
+                  "dcc_markup_percent": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Dcc Markup Percent"
+                  },
+                  "gst_applicable": {
+                    "default": true,
+                    "title": "Gst Applicable",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "markup_percent"
+                ],
+                "title": "ForeignTransactionFeeParams",
+                "type": "object"
+              }
+            },
+            "issues": []
+          }
+        ]
+      }
+    ],
+    "compiled_pydantic_rules": [
+      {
+        "document_id": "doc_ho_icici_mmt_p10",
+        "registry_document_id": "doc_036ce3493aad_b5e84f",
+        "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+        "warnings": [
+          "Document effective_from date is not explicitly established; stored as null."
+        ],
+        "conflicting_clauses": [],
+        "rules": [
+          {
+            "rule": {
+              "rule_id": "foreign_transaction_fee_01",
+              "rule_type": "foreign_transaction_fee",
+              "issuer": "ICICI Bank",
+              "product_name": "ICICI Credit Cards (Master MITC)",
+              "variant": "MakeMyTrip ICICI Bank Credit Card",
+              "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+              "fee_subtype": "forex_markup",
+              "contract_version_id": "doc_ho_icici_mmt_p10",
+              "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+              "parameters": {
+                "kind": "foreign_transaction_fee",
+                "markup_percent": "0.00",
+                "dcc_markup_percent": "3.5",
+                "gst_applicable": true
+              },
+              "condition": null,
+              "exceptions": [
+                "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+              ],
+              "prerequisites": [],
+              "effective_dates": {
+                "effective_from": "2026-11-10",
+                "effective_until": null,
+                "raw_date_text": "w.e.f. Nov 10, 2026",
+                "effective_date_source": "explicit_clause"
+              },
+              "citations": [
+                {
+                  "evidence_id": "doc_ho_icici_mmt_p10_p010",
+                  "document_id": "doc_ho_icici_mmt_p10",
+                  "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+                  "page_number": 10,
+                  "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+                  "table_ref": null
+                }
+              ],
+              "origin": "live_gemini_extracted",
+              "verification_status": "verified_textual_structural"
+            },
+            "raw_rule_id": "foreign_transaction_fee_01",
+            "rule_type": "foreign_transaction_fee",
+            "verification_status": "verified_textual_structural",
+            "textual_match_status": "normalized_match",
+            "table_match_status": "not_applicable",
+            "semantic_status": "not_performed_requires_review_or_verifier_model",
+            "matched_page_number": 10,
+            "matched_char_span": [
+              462,
+              679
+            ],
+            "quote_bbox": [
+              221.22,
+              393.44,
+              558.95,
+              454.96
+            ],
+            "crop_image_url": "/api/registry/documents/doc_036ce3493aad_b5e84f/pages/10/crop?bbox=221.22%2C393.44%2C558.95%2C454.96",
+            "match_strategy": "pymupdf_exact",
+            "is_approximate_match": false,
+            "raw_extracted_rule_json": {
+              "rule_id": "foreign_transaction_fee_01",
+              "rule_type": "foreign_transaction_fee",
+              "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+              "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+              "unit": "percent",
+              "amount_inr": null,
+              "percent_value": "0.00",
+              "annual_apr_percent": null,
+              "min_fee_inr": null,
+              "max_fee_inr": null,
+              "cap_inr": null,
+              "period": "per_transaction",
+              "methodology": null,
+              "interest_free_max_days": null,
+              "reversal_window_days": null,
+              "grace_days": null,
+              "gst_applicable": null,
+              "include_full_emi": null,
+              "include_full_fees_and_charges": null,
+              "include_full_gst": null,
+              "include_overlimit_amount": null,
+              "interest_from_day_one": null,
+              "dcc_markup_percent": "3.5",
+              "category": null,
+              "tax_name": null,
+              "slabs": [],
+              "exceptions": [
+                "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+              ],
+              "prerequisites": [],
+              "excluded_categories": [],
+              "applicable_products": [
+                "MakeMyTrip ICICI Bank Credit Card"
+              ],
+              "effective_from": "2026-11-10",
+              "effective_until": null,
+              "raw_date_text": "w.e.f. Nov 10, 2026",
+              "page_number": 10,
+              "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+              "table_ref": null,
+              "extraction_notes": "The general foreign currency mark-up stated before exceptions is 3.50% (and customer-initiated refunds on similar foreign currency transactions also attract a 3.5% mark-up fee); no separate prior-period effective end date is stated for MakeMyTrip ICICI Bank Credit Card before Nov 10, 2026. Dynamic Currency Conversion (DCC) Fee is stated as 1% (Current Charges) and 3.5% (w.e.f. Jan 15, 2026) on transactions conducted in Indian currency at international locations or at merchants located in India but registered in a foreign nation. Because the DCC 'Exceptions:' heading ends page 10, it cannot be verified from page 10 alone whether MakeMyTrip ICICI Bank Credit Card is exempt from DCC. GST applicability is not stated on page 10."
+            },
+            "compiled_rule_schema": {
+              "schema_model": "FinancialRule",
+              "parameters_model": "ForeignTransactionFeeParams",
+              "rule_type": "foreign_transaction_fee",
+              "verification_status": "verified_textual_structural",
+              "rule_dump": {
+                "rule_id": "foreign_transaction_fee_01",
+                "rule_type": "foreign_transaction_fee",
+                "issuer": "ICICI Bank",
+                "product_name": "ICICI Credit Cards (Master MITC)",
+                "variant": "MakeMyTrip ICICI Bank Credit Card",
+                "product_scope": "MakeMyTrip ICICI Bank Credit Card",
+                "fee_subtype": "forex_markup",
+                "contract_version_id": "doc_ho_icici_mmt_p10",
+                "summary": "No Forex Mark-up is levied on the MakeMyTrip ICICI Bank Credit Card w.e.f. Nov 10, 2026 (not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and Platinum Credit Card). Dynamic Currency Conversion (DCC) fee is 1% currently and 3.5% w.e.f. Jan 15, 2026; DCC exceptions continue past page 10.",
+                "parameters": {
+                  "kind": "foreign_transaction_fee",
+                  "markup_percent": "0.00",
+                  "dcc_markup_percent": "3.5",
+                  "gst_applicable": true
+                },
+                "condition": null,
+                "exceptions": [
+                  "Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card."
+                ],
+                "prerequisites": [],
+                "effective_dates": {
+                  "effective_from": "2026-11-10",
+                  "effective_until": null,
+                  "raw_date_text": "w.e.f. Nov 10, 2026",
+                  "effective_date_source": "explicit_clause"
+                },
+                "citations": [
+                  {
+                    "evidence_id": "doc_ho_icici_mmt_p10_p010",
+                    "document_id": "doc_ho_icici_mmt_p10",
+                    "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+                    "page_number": 10,
+                    "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+                    "table_ref": null
+                  }
+                ],
+                "origin": "live_gemini_extracted",
+                "verification_status": "verified_textual_structural"
+              },
+              "parameters_json_schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "foreign_transaction_fee",
+                    "default": "foreign_transaction_fee",
+                    "title": "Kind",
+                    "type": "string"
+                  },
+                  "markup_percent": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "title": "Markup Percent"
+                  },
+                  "dcc_markup_percent": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "title": "Dcc Markup Percent"
+                  },
+                  "gst_applicable": {
+                    "default": true,
+                    "title": "Gst Applicable",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "markup_percent"
+                ],
+                "title": "ForeignTransactionFeeParams",
+                "type": "object"
+              }
+            },
+            "issues": []
+          }
+        ]
+      }
+    ],
+    "decimal_calculation_trace": [],
+    "decimal_trace": [],
+    "verified_citations": [
+      {
+        "document_id": "doc_ho_icici_mmt_p10",
+        "registry_document_id": "doc_036ce3493aad_b5e84f",
+        "document_sha256": "036ce3493aad93da7721240dd8967ebe2d64d2afa776a03636028ddeb29b776b",
+        "page_number": 10,
+        "source_quote": "2. No Forex Mark-up will be levied on the MakeMyTrip ICICI Bank Credit Card (w.e.f. Nov 10, 2026) (Not applicable on the MakeMyTrip ICICI Bank Signature Credit Card and the MakeMyTrip ICICI Bank Platinum Credit Card).",
+        "evidence_id": "doc_ho_icici_mmt_p10_p010",
+        "quote_bbox": [
+          221.22,
+          393.44,
+          558.95,
+          454.96
+        ],
+        "crop_image_url": "/api/registry/documents/doc_036ce3493aad_b5e84f/pages/10/crop?bbox=221.22%2C393.44%2C558.95%2C454.96",
+        "match_strategy": "pymupdf_exact",
+        "is_approximate_match": false,
+        "page_image_url": "/api/registry/documents/doc_036ce3493aad_b5e84f/pages/10/image"
+      }
+    ]
+  },
+  "carbon_synthesis": {
+    "system_id": "D",
+    "model_id": "gemini-4-carbon",
+    "plain_language_assessment": "An assessment of the foreign exchange markup fee for the MakeMyTrip ICICI Bank Credit Card as of 2026-05-15 has been abstained. Based strictly on ICICI MITC Page 10, no verified foreign transaction fee rule could be matched to the target date of 2026-05-15 due to a missing effective date, unknown contract version applicability, unverified citation, or absent clause. Clarification from the card issuer is recommended to confirm the schedule of charges effective on that date.",
+    "synthesis_latency_ms": "24143.84",
+    "synthesis_total_tokens": 1228,
+    "raw_synthesis": {
+      "interaction_id": "",
+      "synthesis": {
+        "plain_language_assessment": "An assessment of the foreign exchange markup fee for the MakeMyTrip ICICI Bank Credit Card as of 2026-05-15 has been abstained. Based strictly on ICICI MITC Page 10, no verified foreign transaction fee rule could be matched to the target date of 2026-05-15 due to a missing effective date, unknown contract version applicability, unverified citation, or absent clause. Clarification from the card issuer is recommended to confirm the schedule of charges effective on that date.",
+        "reasons": [
+          "Status is abstain because no verified foreign_transaction_fee rule matches the as_of_date of 2026-05-15.",
+          "The referenced source (ICICI MITC Page 10) lacks a verified rule or confirmed effective date covering 2026-05-15 for the MakeMyTrip ICICI Bank Credit Card."
+        ],
+        "relevant_exceptions": [],
+        "missing_evidence": [
+          "Verified ICICI Bank Most Important Terms and Conditions (MITC) version explicitly effective on 2026-05-15.",
+          "Confirmed foreign transaction fee clause and effective date schedule for the MakeMyTrip ICICI Bank Credit Card beyond Page 10 if listed elsewhere."
+        ],
+        "suggested_clarification_questions": [
+          "What is the exact foreign currency markup fee percentage applicable to the MakeMyTrip ICICI Bank Credit Card on 2026-05-15?",
+          "Which version and effective date of the ICICI Bank MITC governs transactions made on 2026-05-15, and on which page is the foreign transaction fee specified?"
+        ],
+        "consumer_clarification_request_text": "Dear ICICI Bank Customer Support, I am writing to request clarification regarding the foreign currency markup fee applicable to my MakeMyTrip ICICI Bank Credit Card as of 2026-05-15. While reviewing Page 10 of the MITC, I could not confirm the verified foreign transaction fee rule and effective date governing that specific date. Could you please confirm the exact forex markup percentage effective on 2026-05-15 and share the applicable MITC version and clause reference? Thank you for your assistance."
+      }
+    }
+  }
+}
