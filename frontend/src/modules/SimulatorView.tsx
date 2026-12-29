@@ -81,10 +81,23 @@ export function SimulatorView({ products, onJumpToEvidence }: Props) {
 
   useEffect(() => {
     if (!productId && products.length > 0) {
-      const preferred = products.find((p) => p.has_verified_rules) ?? products[0];
+      const ranked = [...products].sort((a, b) => {
+        const score = (p: ProductCatalogEntry) =>
+          ((p.card_type ?? "credit") === "credit" ? 2000 : 0) +
+          (p.has_verified_rules ? 1000 : 0) +
+          (p.latest_effective_from ? 800 : 0) +
+          (p.product_id.includes("master-mitc") ? 500 : 0) +
+          p.verified_rule_count;
+        return score(b) - score(a);
+      });
+      const preferred = ranked[0];
       setProductId(preferred.product_id);
       if (preferred.latest_effective_from) {
-        setAsOfDate(preferred.latest_effective_from);
+        setAsOfDate(
+          preferred.latest_effective_from <= "2026-08-15"
+            ? "2026-08-15"
+            : preferred.latest_effective_from,
+        );
       }
     }
   }, [products, productId]);

@@ -31,6 +31,7 @@ import type {
   ChargeVerificationRequest,
   ChargeVerificationResponse,
   ChargeVerifierPreset,
+  CompilationReport,
   DocumentRecord,
   EvidenceJumpTarget,
   IntakeParseResponse,
@@ -49,6 +50,7 @@ import { containsLikelyCardNumber } from "../utils/format";
 interface Props {
   products: ProductCatalogEntry[];
   presets: ChargeVerifierPreset[];
+  reports?: CompilationReport[];
   onJumpToEvidence: (target: EvidenceJumpTarget) => void;
   onRefreshCatalog?: () => Promise<void>;
 }
@@ -132,6 +134,8 @@ const CHARGE_TYPES: Array<{
 interface FormState {
   product_id: string;
   document_id: string;
+  variant: string;
+  gst_rate_percent: string;
   charge_type: ChargeType;
   reported_amount_inr: string;
   tax_included: boolean;
@@ -166,6 +170,8 @@ interface FormState {
 const DEFAULT_FORM: FormState = {
   product_id: "",
   document_id: "",
+  variant: "",
+  gst_rate_percent: "",
   charge_type: "late_payment_fee",
   reported_amount_inr: "",
   tax_included: true,
@@ -244,6 +250,7 @@ const INPUT_CLASS =
 export function ChargeVerifierView({
   products,
   presets,
+  reports = [],
   onJumpToEvidence,
   onRefreshCatalog,
 }: Props) {
@@ -302,6 +309,54 @@ export function ChargeVerifierView({
     () => CHARGE_TYPES.filter((ct) => ct.cardTypes.includes(activeCardType)),
     [activeCardType],
   );
+
+  const selectedReport = useMemo(() => {
+    if (!selectedProduct || reports.length === 0) return null;
+    if (selectedProduct.latest_report_id) {
+      const exact = reports.find((r) => r.report_id === selectedProduct.latest_report_id);
+      if (exact) return exact;
+    }
+    return reports.find((r) => r.document_id === selectedProduct.latest_document_id) ?? null;
+  }, [selectedProduct, reports]);
+
+  const availableRuleVariants = useMemo(() => {
+    if (!selectedProduct || selectedProduct.variant || !selectedReport) return [];
+    const ruleTypeMap: Record<ChargeType, string> = {
+      joining_fee: "joining_fee",
+      renewal_fee: "renewal_fee",
+      annual_fee_waiver: "annual_fee_waiver",
+      late_payment_fee: "late_fee_slab",
+      forex_dcc_fee: "foreign_transaction_fee",
+      cash_advance_fee: "cash_advance_charge",
+      cashback_cap_exclusion: "cashback_limit",
+      interest_revolving_charge: "interest_rate",
+      debit_amc: "debit_amc",
+      atm_withdrawal_fee: "atm_withdrawal_fee",
+      card_replacement_fee: "card_replacement_fee",
+    };
+    const targetRuleType = ruleTypeMap[form.charge_type];
+    const variants = new Set<string>();
+    for (const vr of selectedReport.rules) {
+      if (
+        vr.verification_status === "verified_textual_structural" &&
+        vr.rule &&
+        vr.rule.rule_type === targetRuleType &&
+        vr.rule.variant
+      ) {
+        variants.add(vr.rule.variant);
+      }
+    }
+    return Array.from(variants).sort((a, b) => a.localeCompare(b));
+  }, [selectedProduct, selectedReport, form.charge_type]);
+
+  const hasVerifiedTaxRule = useMemo(() => {
+    if (!selectedReport) return true;
+    return selectedReport.rules.some(
+      (vr) =>
+        vr.verification_status === "verified_textual_structural" &&
+        vr.rule?.rule_type === "tax_rule",
+    );
+  }, [selectedReport]);
 
   // Auto-select initial product (prefer verified contract with established effective date & richest rules)
   useEffect(() => {
@@ -430,10 +485,14 @@ export function ChargeVerifierView({
       const chosen =
         products.find((p) => p.product_id === binRes.recommended_product_id) ??
         binRes.matched_products[0];
+      const nextVariant =
+        !chosen?.variant && binRes.card_tier ? binRes.card_tier : "";
       setForm((prev) => ({
         ...prev,
         product_id: binRes.recommended_product_id!,
         document_id: binRes.recommended_document_id ?? "",
+        variant: nextVariant,
+        gst_rate_percent: detectedType === "debit" ? "18" : "",
         charge_type:
           detectedType === "debit"
             ? "debit_amc"
@@ -662,6 +721,12 @@ export function ChargeVerifierView({
 
     if (state.document_id.trim()) {
       payload.document_id = state.document_id.trim();
+    }
+    if (state.variant.trim()) {
+      payload.variant = state.variant.trim();
+    }
+    if (state.tax_included && state.gst_rate_percent.trim()) {
+      payload.gst_rate_percent = state.gst_rate_percent.trim();
     }
     if (state.reported_amount_inr.trim()) {
       payload.reported_amount_inr = state.reported_amount_inr.trim();
@@ -1356,6 +1421,9 @@ export function ChargeVerifierView({
                         ...prev,
                         product_id: nextId,
                         document_id: "",
+                        variant: "",
+                        gst_rate_percent:
+                          (chosen?.card_type ?? "credit") === "debit" ? "18" : "",
                         fee_assessment_date:
                           chosen?.latest_effective_from ?? prev.fee_assessment_date,
                       }));
@@ -1377,6 +1445,27 @@ export function ChargeVerifierView({
                     )}
                   </select>
                 </div>
+
+                {availableRuleVariants.length > 0 && (
+                  <label className="block text-xs">
+                    <span className="font-medium text-[var(--ink-secondary)]">
+                      Card Tier / Variant
+                    </span>
+                    <select
+                      aria-label="Card Tier or Variant"
+                      value={form.variant}
+                      onChange={(e) => updateField("variant", e.target.value)}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="">Select card tier / variant…</option>
+                      {availableRuleVariants.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 {/* Category */}
                 <label className="block text-xs">
@@ -1766,35 +1855,52 @@ export function ChargeVerifierView({
                   )}
 
                   {form.charge_type === "debit_amc" && (
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      <label className="block text-xs">
-                        <span className="text-[var(--ink-secondary)]">
-                          Annual Spend (INR, optional)
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="e.g. 50000.00"
-                          value={form.annual_spend_inr}
-                          onChange={(e) => updateField("annual_spend_inr", e.target.value)}
-                          className={`${INPUT_CLASS} mono tabular-nums`}
-                        />
-                      </label>
-                      <label className="block text-xs">
-                        <span className="text-[var(--ink-secondary)]">
-                          Monthly Avg Balance (INR)
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="e.g. 25000.00"
-                          value={form.monthly_average_balance_inr}
-                          onChange={(e) =>
-                            updateField("monthly_average_balance_inr", e.target.value)
-                          }
-                          className={`${INPUT_CLASS} mono tabular-nums`}
-                        />
-                      </label>
+                    <div className="space-y-2.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <label className="block text-xs">
+                          <span className="text-[var(--ink-secondary)]">
+                            Annual Spend (INR, optional)
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="e.g. 50000.00"
+                            value={form.annual_spend_inr}
+                            onChange={(e) => updateField("annual_spend_inr", e.target.value)}
+                            className={`${INPUT_CLASS} mono tabular-nums`}
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="text-[var(--ink-secondary)]">
+                            Monthly Avg Balance (INR)
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="e.g. 25000.00"
+                            value={form.monthly_average_balance_inr}
+                            onChange={(e) =>
+                              updateField("monthly_average_balance_inr", e.target.value)
+                            }
+                            className={`${INPUT_CLASS} mono tabular-nums`}
+                          />
+                        </label>
+                      </div>
+                      {form.tax_included && !hasVerifiedTaxRule && (
+                        <label className="block text-xs">
+                          <span className="text-[var(--ink-secondary)]">
+                            Applicable GST % (schedule states &quot;+ applicable taxes&quot;)
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="18"
+                            value={form.gst_rate_percent}
+                            onChange={(e) => updateField("gst_rate_percent", e.target.value)}
+                            className={`${INPUT_CLASS} mono tabular-nums`}
+                          />
+                        </label>
+                      )}
                     </div>
                   )}
 

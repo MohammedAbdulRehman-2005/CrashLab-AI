@@ -84,6 +84,54 @@ def _collect_evidence_refs(
     return refs
 
 
+_CATCHALL_VARIANTS = frozenset(
+    {
+        "all other variants",
+        "all other cards",
+        "other variants",
+        "other cards",
+        "all variants",
+        "all cards",
+        "general",
+        "standard",
+    }
+)
+
+
+def _select_repayment_interest_rule(
+    report: CompilationReport, as_of_date
+) -> tuple[FinancialRule | None, str | None]:
+    int_rules, int_err = select_verified_rules(report, RuleType.INTEREST_RATE, as_of_date)
+    if not int_err and len(int_rules) == 1 and isinstance(int_rules[0].parameters, InterestRateParams):
+        return int_rules[0], None
+
+    # On multi-tier Master MITCs, fall back deterministically ONLY if there is a unique
+    # general catch-all verified interest_rate rule active on as_of_date.
+    candidates: list[FinancialRule] = []
+    for vr in report.rules:
+        r = vr.rule
+        if (
+            r is None
+            or vr.verification_status.value != "verified_textual_structural"
+            or r.rule_type != RuleType.INTEREST_RATE
+            or not isinstance(r.parameters, InterestRateParams)
+        ):
+            continue
+        ef, eu = r.effective_dates.effective_from, r.effective_dates.effective_until
+        if as_of_date is not None:
+            if (ef is not None and as_of_date < ef) or (eu is not None and as_of_date > eu):
+                continue
+        elif ef is not None or eu is not None:
+            continue
+        norm_var = (r.variant or "").strip().lower()
+        if not norm_var or norm_var in _CATCHALL_VARIANTS:
+            candidates.append(r)
+
+    if len(candidates) == 1:
+        return candidates[0], None
+    return None, int_err or "Exactly one verified interest_rate rule is required for repayment simulation."
+
+
 def simulate_revolving_repayment(
     report: CompilationReport,
     req: RepaymentSimulationRequest,
@@ -107,15 +155,14 @@ def simulate_revolving_repayment(
             version_match_status=version_match_status,
         )
 
-    int_rules, int_err = select_verified_rules(report, RuleType.INTEREST_RATE, req.as_of_date)
-    if int_err or len(int_rules) != 1 or not isinstance(int_rules[0].parameters, InterestRateParams):
+    int_rule, int_err = _select_repayment_interest_rule(report, req.as_of_date)
+    if int_rule is None or not isinstance(int_rule.parameters, InterestRateParams):
         return _abstain_sim(
             int_err or "Exactly one verified interest_rate rule is required for repayment simulation.",
             contract_version=contract_version,
             version_match_status=version_match_status,
             missing_fields=["interest_rate_rule"],
         )
-    int_rule = int_rules[0]
     int_params = int_rule.parameters
     assert isinstance(int_params, InterestRateParams)
 

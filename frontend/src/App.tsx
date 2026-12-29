@@ -515,6 +515,7 @@ export default function App() {
               <ChargeVerifierView
                 products={products}
                 presets={presets}
+                reports={reports}
                 onJumpToEvidence={handleJumpToEvidence}
                 onRefreshCatalog={refreshCore}
               />
