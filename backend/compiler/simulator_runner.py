@@ -191,7 +191,7 @@ def run_simulator(registry: ContractRegistry, req: SimulatorRequest) -> Simulato
         ),
     )
     calc_steps = trace_to_calculation_steps(eval_res.trace)
-    ev_refs = build_evidence_refs(rep, collect_trace_rule_ids(eval_res), doc)
+    ev_refs = build_evidence_refs(rep, collect_trace_rule_ids(eval_res), doc, eval_res=eval_res)
     primary = find_rule_by_id(rep, eval_res.rule_id)
 
     if eval_res.status == EvaluationStatus.ABSTAIN:

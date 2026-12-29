@@ -382,7 +382,18 @@ def test_identify_bin_rejects_malformed_json_with_http_400(test_settings: Settin
         ("437555", "437555", "IDFC FIRST Bank", "credit", "Visa"),
         ("454365", "454365", "Standard Chartered Bank India", "credit", "Visa"),
         ("437558", "437558", "AU Small Finance Bank", "credit", "Visa"),
-        ("607094", "607094", "HDFC Bank", "debit", "RuPay"),
+        ("652150", "652150", "HDFC Bank", "debit", "RuPay"),
+        ("817406", "817406", "State Bank of India", "debit", "RuPay"),
+        ("817410", "817410", "State Bank of India", "debit", "RuPay"),
+        ("817428", "817428", "State Bank of India", "debit", "RuPay"),
+        ("652310", "652310", "State Bank of India", "debit", "RuPay"),
+        ("607094", "607094", "State Bank of India", "debit", "RuPay"),
+        ("607058", "607058", "Punjab National Bank (PNB)", "debit", "RuPay"),
+        ("607065", "607065", "Canara Bank", "debit", "RuPay"),
+        ("606985", "606985", "Bank of Baroda (BoB)", "debit", "RuPay"),
+        ("607105", "607105", "Union Bank of India", "debit", "RuPay"),
+        ("437560", "437560", "IndusInd Bank", "credit", "Visa"),
+        ("607125", "607125", "Federal Bank", "debit", "RuPay"),
     ],
 )
 def test_identify_bin_valid_6_to_8_digits_catalog(
@@ -415,10 +426,42 @@ def test_identify_bin_unknown_prefix_infers_network_and_prompts_upload(
     assert res_visa.bin_known is False
     assert res_visa.network == "Visa"
     assert res_visa.registry_match is False
-    assert res_visa.upload_prompt is not None
+    assert res_visa.upload_prompt == (
+        "Visa card detected \u2014 pick your bank below or upload your bank's fee schedule PDF."
+    )
+    assert res_visa.privacy_note == (
+        "Checked using only the first 6\u20138 digits \u2014 never enter a full card number."
+    )
+    for jargon in ("offline Indian issuer catalog", "Contract Registry", "deterministically"):
+        assert jargon.lower() not in (res_visa.upload_prompt or "").lower()
+        assert jargon.lower() not in res_visa.privacy_note.lower()
+
+    res_rupay = identify_bin("819999", reg)
+    assert res_rupay.bin_known is False
+    assert res_rupay.network == "RuPay"
+    assert res_rupay.upload_prompt == (
+        "RuPay card detected \u2014 pick your bank below or upload your bank's fee schedule PDF."
+    )
+
+    # Known SBI RuPay Debit BIN without pre-loaded SBI Debit schedule uses crisp human copy
+    res_sbi = identify_bin("817406", reg)
+    assert res_sbi.bin_known is True
+    assert res_sbi.issuer == "State Bank of India"
+    assert res_sbi.card_type == "debit"
+    assert res_sbi.network == "RuPay"
+    assert res_sbi.upload_prompt == (
+        "State Bank of India \u00b7 RuPay Debit detected \u2014 pick your bank below or upload your bank's fee schedule PDF."
+    )
 
     assert infer_network_from_iin("559999") == "Mastercard"
     assert infer_network_from_iin("652199") == "RuPay"
+    assert infer_network_from_iin("817406") == "RuPay"
+    assert infer_network_from_iin("820123") == "RuPay"
+    assert infer_network_from_iin("606985") == "RuPay"
+    assert infer_network_from_iin("508548") == "RuPay"
+    assert infer_network_from_iin("353123") == "RuPay"
+    assert infer_network_from_iin("356123") == "RuPay"
+    assert infer_network_from_iin("601100") == "Discover"
     assert infer_network_from_iin("379999") == "Amex"
     assert infer_network_from_iin("369999") == "Diners"
 
@@ -444,7 +487,7 @@ def test_identify_bin_isolates_credit_and_debit_registry_matches(
     assert credit_hit.registry_match is True
     assert all(p.card_type == "credit" for p in credit_hit.matched_products)
     assert debit_miss.registry_match is False
-    assert "Debit Card Schedule of Charges" in (debit_miss.upload_prompt or "")
+    assert "HDFC Bank \u00b7 Visa Debit detected" in (debit_miss.upload_prompt or "")
 
     # Now register HDFC Debit
     acq.ingest_pdf_bytes(
@@ -935,7 +978,19 @@ def test_live_registry_hdfc_millennia_1062_hierarchical_resolution() -> None:
     assert res.inherited_master_mitc_document is not None
     assert res.hierarchical_resolution_note is not None
     assert "HDFC Bank Personal Credit Cards (Master MITC)" in res.hierarchical_resolution_note
-    assert any(ref.page_number == 13 for ref in res.evidence_references)
+    p13_ref = next((ref for ref in res.evidence_references if ref.page_number == 13), None)
+    assert p13_ref is not None and p13_ref.quote_bbox is not None
+    assert p13_ref.match_strategy == "pymupdf_slab_row"
+
+    # Prove PyMuPDF clip of Page 13 quote_bbox isolates the exact ₹10,001–₹25,000 | ₹900/- slab row
+    import pymupdf
+
+    mitc_doc = reg.get_document("doc_b8e7729995fc_34eef3")
+    assert mitc_doc is not None
+    with pymupdf.open(repo_root / mitc_doc.file_path) as pdf:
+        clipped_p13 = pdf[12].get_text("text", clip=pymupdf.Rect(p13_ref.quote_bbox))
+    assert "10,001" in clipped_p13 and "25,000" in clipped_p13 and "900" in clipped_p13
+    assert "50,000" not in clipped_p13 and "1300" not in clipped_p13
 
     # Confirm BIN lookup hits both HDFC Credit and HDFC Debit in real registry.db
     bin_credit = identify_bin("438628", reg)

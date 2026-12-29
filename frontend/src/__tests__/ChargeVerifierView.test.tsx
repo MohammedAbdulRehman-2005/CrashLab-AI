@@ -315,7 +315,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
+    await user.click(screen.getByRole("button", { name: /Check My Charge/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Credited Cashback / Benefit")).toBeInTheDocument();
@@ -379,7 +379,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
+    await user.click(screen.getByRole("button", { name: /Check My Charge/i }));
 
     await waitFor(() => {
       expect(
@@ -437,7 +437,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
+    await user.click(screen.getByRole("button", { name: /Check My Charge/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Insufficient Evidence")).toBeInTheDocument();
@@ -464,7 +464,7 @@ describe("ChargeVerifierView", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent(/payment card number/i);
     expect(
-      screen.getByRole("button", { name: /Run Forensic Audit/i }),
+      screen.getByRole("button", { name: /Check My Charge/i }),
     ).toBeDisabled();
   });
 
@@ -564,11 +564,11 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(
-      screen.getByRole("button", {
-        name: /Paste Redacted Bank SMS or Drop Charge Screenshot/i,
-      }),
-    );
+    // Default tab is already "Paste SMS / Screenshot" inside "Check a Charge"
+    expect(screen.getByRole("heading", { name: "Check a Charge" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: /Paste SMS \/ Screenshot/i }),
+    ).toHaveAttribute("aria-selected", "true");
 
     const smsBox = screen.getByLabelText(/Bank SMS or Email Alert Text/i);
     await user.click(smsBox);
@@ -704,6 +704,9 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
+    // Switch to Tab 3 ("Find by 6–8 Digits")
+    await user.click(screen.getByRole("tab", { name: /Find by 6–8 Digits/i }));
+
     const binInput = screen.getByLabelText(/First 6 to 8 card digits \(BIN\)/i);
 
     // Pasting a 16-digit card number immediately warns and never sends PAN to server
@@ -715,13 +718,17 @@ describe("ChargeVerifierView", () => {
     expect(binInput).toHaveValue("");
     expect(fetchMock).not.toHaveBeenCalled();
 
-    // Typing a valid 6-digit BIN calls /api/cards/identify-bin and auto-selects HDFC Millennia
+    // Typing a valid 6-digit BIN calls /api/cards/identify-bin, auto-switches to Enter Manually, and shows HDFC Bank · Visa Credit
     await user.type(binInput, "438628");
     await user.click(screen.getByRole("button", { name: /^Identify$/i }));
 
     await waitFor(() => {
-      expect(screen.getByTestId("bin-identified-badge")).toHaveTextContent(
-        /HDFC Bank · Credit · Visa · Millennia/i,
+      expect(screen.getByRole("tab", { name: /Enter Manually/i })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      expect(screen.getByTestId("manual-bin-badge")).toHaveTextContent(
+        /HDFC Bank · Visa Credit/i,
       );
     });
 
@@ -734,6 +741,80 @@ describe("ChargeVerifierView", () => {
     );
     expect(screen.getByLabelText(/Card Issuer and Contract/i)).toHaveValue(
       hdfcProduct.product_id,
+    );
+  });
+
+  it("handles unmatched SBI RuPay Debit BIN 817406 and opens the Bank not listed? Upload PDF modal pre-filled", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/cards/identify-bin")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              bin_prefix: "817406",
+              bin_known: true,
+              issuer: "State Bank of India",
+              card_type: "debit",
+              network: "RuPay",
+              card_tier: "Classic / Global",
+              product_hint: "SBI RuPay Debit Card",
+              country_code: "IN",
+              registry_match: false,
+              matched_products: [],
+              recommended_product_id: null,
+              recommended_document_id: null,
+              upload_prompt:
+                "State Bank of India · RuPay Debit detected — pick your bank below or upload your bank's fee schedule PDF.",
+              privacy_note: "Checked using only the first 6–8 digits — never enter a full card number.",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT]}
+        presets={[]}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    // Header "Bank not listed? Upload PDF" modal opens and closes cleanly
+    await user.click(screen.getByRole("button", { name: /Bank not listed\? Upload PDF/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    // Switch to Find by 6–8 Digits and enter SBI RuPay Debit BIN 817406
+    await user.click(screen.getByRole("tab", { name: /Find by 6–8 Digits/i }));
+    await user.type(screen.getByLabelText(/First 6 to 8 card digits \(BIN\)/i), "817406");
+    await user.click(screen.getByRole("button", { name: /^Identify$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("bin-identified-badge")).toHaveTextContent(
+        /State Bank of India · RuPay Debit/i,
+      );
+    });
+    expect(
+      screen.getByText(/pick your bank below or upload your bank's fee schedule PDF/i),
+    ).toBeInTheDocument();
+
+    // Clicking "Upload Fee Schedule PDF" opens the modal pre-filled with State Bank of India + Debit
+    await user.click(screen.getByRole("button", { name: /Upload Fee Schedule PDF/i }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("State Bank of India")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Uploaded Schedule Card Type/i)).toHaveValue("debit");
+
+    // Closing modal and clicking "Pick Bank Manually" switches cleanly to Enter Manually
+    await user.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    await user.click(screen.getByRole("button", { name: /Pick Bank Manually/i }));
+    expect(screen.getByRole("tab", { name: /Enter Manually/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 
@@ -801,7 +882,7 @@ describe("ChargeVerifierView", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
+    await user.click(screen.getByRole("button", { name: /Check My Charge/i }));
 
     // Top Verdict Card: Headline + Hierarchical Note + Top Gemini Carbon Summary + Primary Actions
     await waitFor(() => {

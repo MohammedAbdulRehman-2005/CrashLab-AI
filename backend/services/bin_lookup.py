@@ -90,15 +90,17 @@ def infer_network_from_iin(bin_prefix: str) -> CardNetwork:
         return "Amex"
     if (300 <= d3 <= 305) or d2 in {36, 38, 39}:
         return "Diners"
+    if d4 == 6011:
+        return "Discover"
     # NPCI RuPay IIN ranges in India (checked before generic Discover 65xx)
     if (
-        d3 in {607, 608, 820}
-        or d4 in {6521, 6522, 6528, 6529, 6530}
-        or 8172 <= d4 <= 8199
-        or bin_prefix.startswith("5085")
+        d2 in {60, 81, 82}
+        or d3 in {353, 356}
+        or 6521 <= d4 <= 6530
+        or 5085 <= d4 <= 5089
     ):
         return "RuPay"
-    if d4 == 6011 or 644 <= d3 <= 649 or d2 == 65:
+    if 644 <= d3 <= 649 or d2 == 65:
         return "Discover"
     return "Unknown"
 
@@ -156,6 +158,11 @@ def identify_bin(raw_bin: Any, registry: ContractRegistry) -> BinLookupResponse:
 
     if entry is None:
         network = infer_network_from_iin(bin_prefix)
+        upload_msg = (
+            f"{network} card detected \u2014 pick your bank below or upload your bank's fee schedule PDF."
+            if network != "Unknown"
+            else "Card prefix checked \u2014 pick your bank below or upload your bank's fee schedule PDF."
+        )
         return BinLookupResponse(
             bin_prefix=bin_prefix,
             bin_known=False,
@@ -169,11 +176,7 @@ def identify_bin(raw_bin: Any, registry: ContractRegistry) -> BinLookupResponse:
             matched_products=[],
             recommended_product_id=None,
             recommended_document_id=None,
-            upload_prompt=(
-                f"BIN prefix {bin_prefix} ({network} network) is not in the offline Indian issuer catalog. "
-                "Upload your bank's official MITC or Debit Card Schedule of Charges PDF in Contract Registry "
-                "to audit charges deterministically."
-            ),
+            upload_prompt=upload_msg,
         )
 
     issuer = str(entry["issuer"])
@@ -219,11 +222,7 @@ def identify_bin(raw_bin: Any, registry: ContractRegistry) -> BinLookupResponse:
             upload_prompt=None,
         )
 
-    doc_label = (
-        "Credit Card MITC / Schedule of Charges"
-        if card_type == "credit"
-        else "Debit Card Schedule of Charges"
-    )
+    type_label = "Credit" if card_type == "credit" else "Debit"
     return BinLookupResponse(
         bin_prefix=bin_prefix,
         bin_known=True,
@@ -238,8 +237,7 @@ def identify_bin(raw_bin: Any, registry: ContractRegistry) -> BinLookupResponse:
         recommended_product_id=None,
         recommended_document_id=None,
         upload_prompt=(
-            f"Identified {issuer} ({card_type} / {network}), but no matching {card_type} card contract "
-            f"is currently registered. Upload {issuer}'s official {doc_label} PDF live in Contract Registry "
-            "to run deterministic verification."
+            f"{issuer} \u00b7 {network} {type_label} detected \u2014 "
+            "pick your bank below or upload your bank's fee schedule PDF."
         ),
     )

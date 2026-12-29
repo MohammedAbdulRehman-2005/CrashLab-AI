@@ -52,6 +52,5 @@ class BinLookupResponse(StrictBaseModel):
     recommended_document_id: str | None = None
     upload_prompt: str | None = None
     privacy_note: str = (
-        "Only the public 6-to-8 digit Bank Identification Number (BIN/IIN) prefix was inspected "
-        "offline. No full card numbers, CVVs, or personal identifiers are accepted, logged, or stored."
+        "Checked using only the first 6\u20138 digits \u2014 never enter a full card number."
     )

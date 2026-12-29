@@ -71,16 +71,43 @@ def _union_rects(rects: list[pymupdf.Rect]) -> pymupdf.Rect:
 def _cluster_search_hits(
     hits: list[pymupdf.Rect], *, max_vertical_span: float
 ) -> pymupdf.Rect | None:
+    """Group search hits into vertically contiguous clusters and return the richest cluster.
+
+    Avoids multi-column pitfalls where a trailing overflow row at the top of the right column
+    (smaller y0) would otherwise eclipse a much larger table at the bottom of the left column.
+    """
     if not hits:
         return None
     sorted_hits = sorted(hits, key=lambda r: (round(r.y0, 1), round(r.x0, 1)))
-    cluster: list[pymupdf.Rect] = [sorted_hits[0]]
-    for r in sorted_hits[1:]:
-        if r.y1 - cluster[0].y0 <= max_vertical_span:
-            cluster.append(r)
-        else:
-            break
-    return _union_rects(cluster)
+    clusters: list[list[pymupdf.Rect]] = []
+    for r in sorted_hits:
+        placed = False
+        for cl in clusters:
+            if r.y1 - cl[0].y0 <= max_vertical_span:
+                cl.append(r)
+                placed = True
+                break
+        if not placed:
+            clusters.append([r])
+
+    def _cluster_score(cl: list[pymupdf.Rect]) -> tuple[int, float]:
+        area = sum(max(1.0, item.width * item.height) for item in cl)
+        return (len(cl), area)
+
+    best_cluster = max(clusters, key=_cluster_score)
+    return _union_rects(best_cluster)
+
+
+def _rect_token_coverage(page: pymupdf.Page, rect: pymupdf.Rect, q_tokens: list[str]) -> float:
+    """Fraction of normalized quote tokens present inside `rect` (padded slightly for clipping)."""
+    if not q_tokens:
+        return 1.0
+    pad_rect = pymupdf.Rect(rect.x0 - 2.0, rect.y0 - 2.0, rect.x1 + 2.0, rect.y1 + 2.0)
+    clipped_tokens = set(_tokenize(page.get_text("text", clip=pad_rect) or ""))
+    if not clipped_tokens:
+        return 0.0
+    matched = sum(1 for tok in q_tokens if tok in clipped_tokens)
+    return matched / len(q_tokens)
 
 
 def _search_quote_on_page(page: pymupdf.Page, quote: str) -> tuple[pymupdf.Rect | None, str | None]:
@@ -91,21 +118,23 @@ def _search_quote_on_page(page: pymupdf.Page, quote: str) -> tuple[pymupdf.Rect 
     page_h = float(page.rect.height)
     max_span = max(140.0, page_h * 0.45)
     flags = pymupdf.TEXT_DEHYPHENATE
+    norm = _normalize_text(raw)
+    q_tokens = _tokenize(norm)
+    min_cov = 0.35 if len(q_tokens) >= 6 else 0.0
 
     # 1. Exact PyMuPDF search_for
     hits = page.search_for(raw, flags=flags)
     if hits:
         rect = _cluster_search_hits(hits, max_vertical_span=max_span)
-        if rect is not None:
+        if rect is not None and _rect_token_coverage(page, rect, q_tokens) >= min_cov:
             return rect, "pymupdf_exact"
 
     # 2. Normalized whitespace/punctuation search_for
-    norm = _normalize_text(raw)
     if norm and norm != raw:
         hits = page.search_for(norm, flags=flags)
         if hits:
             rect = _cluster_search_hits(hits, max_vertical_span=max_span)
-            if rect is not None:
+            if rect is not None and _rect_token_coverage(page, rect, q_tokens) >= min_cov:
                 return rect, "pymupdf_normalized"
 
     # 3. Multi-word phrase anchor search (start + end phrases)
@@ -141,7 +170,6 @@ def _search_quote_on_page(page: pymupdf.Page, quote: str) -> tuple[pymupdf.Rect 
                 return rect, "pymupdf_start_phrase"
 
     # 4. Normalized token-subsequence search over PyMuPDF word boxes
-    q_tokens = _tokenize(norm)
     if len(q_tokens) >= 2:
         page_words = page.get_text("words")
         flat_tokens: list[tuple[str, pymupdf.Rect]] = []
@@ -156,8 +184,8 @@ def _search_quote_on_page(page: pymupdf.Page, quote: str) -> tuple[pymupdf.Rect 
             for i in range(n_len - q_len + 1):
                 if all(flat_tokens[i + j][0] == q_tokens[j] for j in range(q_len)):
                     rects = [flat_tokens[i + j][1] for j in range(q_len)]
-                    merged = _union_rects(rects)
-                    if merged.height <= max(max_span, page_h * 0.65):
+                    merged = _cluster_search_hits(rects, max_vertical_span=max(max_span, page_h * 0.65))
+                    if merged is not None:
                         return merged, "pymupdf_word_sequence"
 
         # Best prefix sub-window (approximate)
@@ -170,6 +198,214 @@ def _search_quote_on_page(page: pymupdf.Page, quote: str) -> tuple[pymupdf.Rect 
                     return _union_rects(rects), "pymupdf_word_prefix"
 
     return None, None
+
+
+_NUM_TOKEN_RE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_ZERO_FEE_WORDS = frozenset({"nil", "free", "none", "waived", "zero", "0"})
+
+
+def _canonical_num(raw: str | None) -> str | None:
+    """Normalize a numeric string by removing commas and trailing .00 decimals."""
+    if raw is None:
+        return None
+    cleaned = raw.strip().replace(",", "")
+    if not cleaned:
+        return None
+    if "." in cleaned:
+        cleaned = cleaned.rstrip("0").rstrip(".")
+    return cleaned or "0"
+
+
+def _extract_canonical_nums(text: str) -> set[str]:
+    nums: set[str] = set()
+    for m in _NUM_TOKEN_RE.findall(text):
+        c = _canonical_num(m)
+        if c is not None:
+            nums.add(c)
+    return nums
+
+
+def _extract_visual_rows(page: pymupdf.Page) -> list[list[tuple[pymupdf.Rect, str]]]:
+    """Group page text lines into horizontal rows sorted top-to-bottom, left-to-right."""
+    raw_lines: list[tuple[pymupdf.Rect, str]] = []
+    for block in page.get_text("dict").get("blocks", []):
+        for line in block.get("lines", []):
+            txt = _normalize_text("".join(s.get("text", "") for s in line.get("spans", [])))
+            if txt:
+                bb = line["bbox"]
+                raw_lines.append((pymupdf.Rect(float(bb[0]), float(bb[1]), float(bb[2]), float(bb[3])), txt))
+    raw_lines.sort(key=lambda item: (round((item[0].y0 + item[0].y1) / 2.0, 1), round(item[0].x0, 1)))
+
+    rows: list[list[tuple[pymupdf.Rect, str]]] = []
+    for rect, txt in raw_lines:
+        y_mid = (rect.y0 + rect.y1) / 2.0
+        if rows:
+            prev_mid = sum((r.y0 + r.y1) / 2.0 for r, _ in rows[-1]) / len(rows[-1])
+            if abs(y_mid - prev_mid) <= 5.0:
+                rows[-1].append((rect, txt))
+                continue
+        rows.append([(rect, txt)])
+
+    for row in rows:
+        row.sort(key=lambda item: item[0].x0)
+    return rows
+
+
+def _row_matches_slab_targets(
+    text: str,
+    *,
+    min_aliases: set[str],
+    max_tok: str | None,
+    fee_tok: str | None,
+    pct_tok: str | None,
+    free_tx_tok: str | None,
+) -> tuple[int, int]:
+    """Return (required_hits, required_total) scoring how well `text` matches the slab/tier."""
+    nums = _extract_canonical_nums(text)
+    words = set(_tokenize(text))
+    hits = 0
+    total = 0
+
+    if min_aliases:
+        total += 1
+        if nums & min_aliases:
+            hits += 1
+    if max_tok is not None:
+        total += 1
+        if max_tok in nums:
+            hits += 1
+    if fee_tok is not None:
+        total += 1
+        if fee_tok == "0":
+            if (words & _ZERO_FEE_WORDS) or ("0" in nums):
+                hits += 1
+        elif fee_tok in nums:
+            hits += 1
+    if pct_tok is not None:
+        total += 1
+        if pct_tok in nums:
+            hits += 1
+    if free_tx_tok is not None:
+        total += 1
+        if free_tx_tok in nums:
+            hits += 1
+    return hits, total
+
+
+def locate_matched_slab_or_table_region(
+    pdf_bytes: bytes,
+    page_number: int,
+    *,
+    quote: str | None = None,
+    slab_min: str | None = None,
+    slab_max: str | None = None,
+    fee_amount: str | None = None,
+    fee_percent: str | None = None,
+    free_tx_limit: int | None = None,
+    table_index: int | None = None,
+    stored_tables: list[TableEvidence] | None = None,
+) -> LocatedRegion:
+    """Locate the exact PDF table row matching an evaluated slab/tier, or fall back to full table.
+
+    100% issuer-agnostic: normalizes Indian/international comma formatting (`10,001`, `1,00,000`,
+    `₹900/-`, `Nil`) and isolates the tightest row slice covering the matched bounds + fee so
+    adjacent columns or other slab tiers are never mistakenly highlighted.
+    """
+    min_tok = _canonical_num(slab_min)
+    max_tok = _canonical_num(slab_max)
+    fee_tok = _canonical_num(fee_amount)
+    pct_tok = _canonical_num(fee_percent)
+    free_tx_tok = str(free_tx_limit) if free_tx_limit is not None else None
+
+    min_aliases: set[str] = set()
+    if min_tok is not None:
+        if min_tok == "0" and max_tok is not None:
+            # Lower-most slab ("Less than equal to ₹100" / "Up to ₹500") often omits literal "0"
+            pass
+        else:
+            min_aliases.add(min_tok)
+            if max_tok is None and min_tok.isdigit() and int(min_tok) > 1:
+                # Open-ended slabs like "More than ₹50,000" have slab_min="50001"
+                min_aliases.add(str(int(min_tok) - 1))
+
+    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
+        if page_number < 1 or page_number > len(doc):
+            raise ValueError(f"Page {page_number} out of range (1..{len(doc)}).")
+        page = doc[page_number - 1]
+        pw, ph = float(page.rect.width), float(page.rect.height)
+
+        quote_rect: pymupdf.Rect | None = None
+        if quote:
+            quote_rect, _ = _search_quote_on_page(page, quote)
+
+        rows = _extract_visual_rows(page)
+        # Candidate slices: minimal contiguous sub-slices [i..j] within each visual row,
+        # plus 2-row wrapped pairs whose vertical gap <= 18pt (for wrapped table cells).
+        best_match: tuple[tuple[int, int, float, float], pymupdf.Rect] | None = None
+
+        def _consider_items(items: list[tuple[pymupdf.Rect, str]]) -> None:
+            nonlocal best_match
+            n = len(items)
+            for i in range(n):
+                for j in range(i, min(n, i + 5)):
+                    sub = items[i : j + 1]
+                    joined = " ".join(t for _, t in sub)
+                    hits, total = _row_matches_slab_targets(
+                        joined,
+                        min_aliases=min_aliases,
+                        max_tok=max_tok,
+                        fee_tok=fee_tok,
+                        pct_tok=pct_tok,
+                        free_tx_tok=free_tx_tok,
+                    )
+                    if total == 0 or hits < total:
+                        continue
+                    rect = _union_rects([r for r, _ in sub])
+                    # Reject accidental merges spanning unrelated half-page columns of prose
+                    if rect.height > 48.0:
+                        continue
+                    near_quote = 1 if (quote_rect is not None and rect.intersects(quote_rect + (-24, -24, 24, 24))) else 0
+                    # Maximize (hits, near_quote), minimize (extra_chars, rect.width)
+                    score = (hits, near_quote, -float(len(joined)), -float(rect.width))
+                    if best_match is None or score > best_match[0]:
+                        best_match = (score, rect)
+
+        for idx, row in enumerate(rows):
+            _consider_items(row)
+            if idx + 1 < len(rows):
+                y_gap = rows[idx + 1][0][0].y0 - row[0][0].y1
+                if 0.0 <= y_gap <= 18.0:
+                    # Only pair lines in the same horizontal half/column band
+                    for r1, t1 in row:
+                        nearby_next = [
+                            (r2, t2)
+                            for r2, t2 in rows[idx + 1]
+                            if r2.x0 <= r1.x1 + 140.0 and r1.x0 <= r2.x1 + 140.0
+                        ]
+                        if nearby_next:
+                            _consider_items([(r1, t1), *nearby_next])
+
+        if best_match is not None:
+            r = best_match[1]
+            return LocatedRegion(
+                found=True,
+                bbox=(round(float(r.x0), 2), round(float(r.y0), 2), round(float(r.x1), 2), round(float(r.y1), 2)),
+                page_width=round(pw, 2),
+                page_height=round(ph, 2),
+                match_strategy="pymupdf_slab_row",
+                is_approximate_match=False,
+            )
+
+    # Safe fallback: full table bbox or full quote union (never a wrong single slab tier)
+    if table_index is not None:
+        loc_tbl = locate_evidence_region(
+            pdf_bytes, page_number, table_index=table_index, stored_tables=stored_tables
+        )
+        if loc_tbl.found:
+            return loc_tbl
+    if quote:
+        return locate_evidence_region(pdf_bytes, page_number, quote=quote)
+    return LocatedRegion(found=False, bbox=None, page_width=0.0, page_height=0.0)
 
 
 def _find_table_bbox_pdfplumber(
@@ -523,7 +759,9 @@ def render_evidence_crop_png(
         else:
             left_pad = base_h_pad
             right_pad = base_h_pad
-        v_pad = max(pad_pt, 12.0)
+        # Give single tight table-row crops extra vertical context padding so neighboring
+        # table headers and adjacent slab tiers stay readable around the highlighted row.
+        v_pad = max(pad_pt * 3.0, 42.0) if target_rect.height <= 26.0 else max(pad_pt, 12.0)
 
         clip_rect = pymupdf.Rect(
             max(page_rect.x0, target_rect.x0 - left_pad),

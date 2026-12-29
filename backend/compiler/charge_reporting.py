@@ -7,11 +7,16 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from backend.acquisition.cropper import build_crop_image_url, locate_evidence_region
+from backend.acquisition.cropper import (
+    build_crop_image_url,
+    locate_evidence_region,
+    locate_matched_slab_or_table_region,
+)
 from backend.compiler.charge_schemas import CHARGE_TYPE_FINANCIAL_DIRECTION
 from backend.compiler.conflict_helpers import conflict_applies_to_query
 from backend.compiler.decimal_context import ZERO
 from backend.compiler.normalization import load_pdf_bytes_if_available
+from backend.compiler.slab_matcher import extract_matched_slab_hint
 from backend.config import Settings
 from backend.gemini.carbon_synthesizer import GeminiCarbonSynthesizer
 from backend.gemini.client import GeminiInvocationError, GeminiNotConfiguredError
@@ -96,8 +101,10 @@ def build_evidence_refs(
     report: CompilationReport,
     rule_ids: list[str],
     doc: DocumentRecord | None,
+    *,
+    eval_res: EvaluationResult | None = None,
 ) -> list[EvidenceReference]:
-    """Collect deduplicated EvidenceReferences with PyMuPDF bbox/crop URLs when available."""
+    """Collect deduplicated EvidenceReferences with exact slab-row or clause PyMuPDF crop URLs."""
     pdf_bytes = load_pdf_bytes_if_available(doc)
     refs: list[EvidenceReference] = []
     seen: set[tuple[str, str]] = set()
@@ -106,27 +113,28 @@ def build_evidence_refs(
     for vr in report.rules:
         if vr.rule is None or vr.rule.rule_id not in id_set:
             continue
+        slab_hint = extract_matched_slab_hint(vr.rule, eval_res)
         for c in vr.rule.citations:
             key = (c.evidence_id, vr.rule.rule_id)
             if key in seen:
                 continue
             seen.add(key)
-            q_bbox = vr.quote_bbox
-            c_url = vr.crop_image_url
-            m_strat = vr.match_strategy
-            is_approx = vr.is_approximate_match
-            if (q_bbox is None or c_url is None) and pdf_bytes is not None and doc is not None:
+            q_bbox, c_url, m_strat, is_approx = (
+                vr.quote_bbox, vr.crop_image_url, vr.match_strategy, vr.is_approximate_match
+            )
+            if pdf_bytes is not None and doc is not None and (slab_hint is not None or q_bbox is None or c_url is None):
                 try:
-                    loc = locate_evidence_region(pdf_bytes, c.page_number, quote=c.source_quote)
+                    loc = (
+                        locate_matched_slab_or_table_region(
+                            pdf_bytes, c.page_number, quote=c.source_quote, **slab_hint
+                        )
+                        if slab_hint is not None
+                        else locate_evidence_region(pdf_bytes, c.page_number, quote=c.source_quote)
+                    )
                     if loc.found and loc.bbox is not None:
-                        q_bbox = loc.bbox
-                        m_strat = loc.match_strategy
-                        is_approx = loc.is_approximate_match
+                        q_bbox, m_strat, is_approx = loc.bbox, loc.match_strategy, loc.is_approximate_match
                         c_url = build_crop_image_url(
-                            doc.document_id,
-                            c.page_number,
-                            bbox=loc.bbox,
-                            approximate=loc.is_approximate_match,
+                            doc.document_id, c.page_number, bbox=loc.bbox, approximate=loc.is_approximate_match
                         )
                 except Exception:
                     pass

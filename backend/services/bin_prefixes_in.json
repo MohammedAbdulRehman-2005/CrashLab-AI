@@ -1,5 +1,5 @@
 {
-  "dataset_version": "1.0.0",
+  "dataset_version": "1.1.0",
   "description": "Offline Indian Bank Identification Number (BIN/IIN) 6-8 digit prefix catalog covering major Credit & Debit issuers and networks. Public IIN ranges only; zero personal or cardholder data.",
   "prefixes": [
     {
@@ -111,21 +111,111 @@
       "country_code": "IN"
     },
     {
-      "prefix": "607094",
-      "issuer": "HDFC Bank",
-      "card_type": "debit",
-      "network": "RuPay",
-      "card_tier": "Premium / Platinum",
-      "product_hint": "HDFC Bank RuPay Debit Card",
-      "country_code": "IN"
-    },
-    {
       "prefix": "652150",
       "issuer": "HDFC Bank",
       "card_type": "debit",
       "network": "RuPay",
       "card_tier": "Platinum",
       "product_hint": "HDFC Bank RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607094",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817406",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Global",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817407",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Global",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817408",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Global",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817409",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Global",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817410",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Global",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817428",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum / Select",
+      "product_hint": "SBI RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652310",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum / Global",
+      "product_hint": "SBI RuPay Global Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "508500",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic",
+      "product_hint": "SBI Classic RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "459151",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum International",
+      "product_hint": "SBI Platinum International Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "517636",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "Global",
+      "product_hint": "SBI Mastercard Global Debit Card",
       "country_code": "IN"
     },
     {
@@ -531,6 +621,240 @@
       "network": "RuPay",
       "card_tier": "Platinum",
       "product_hint": "AU RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607058",
+      "issuer": "Punjab National Bank (PNB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "PNB RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652190",
+      "issuer": "Punjab National Bank (PNB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "PNB RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "508548",
+      "issuer": "Punjab National Bank (PNB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic",
+      "product_hint": "PNB RuPay Classic Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437509",
+      "issuer": "Punjab National Bank (PNB)",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Classic / Gold",
+      "product_hint": "PNB Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652920",
+      "issuer": "Punjab National Bank (PNB)",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select / Platinum",
+      "product_hint": "PNB RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607065",
+      "issuer": "Canara Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "Canara Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652180",
+      "issuer": "Canara Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Canara Bank RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "508534",
+      "issuer": "Canara Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic",
+      "product_hint": "Canara Bank RuPay Classic Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437518",
+      "issuer": "Canara Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "Canara Bank Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652925",
+      "issuer": "Canara Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select / Platinum",
+      "product_hint": "Canara Bank RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "606985",
+      "issuer": "Bank of Baroda (BoB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "Bank of Baroda RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652170",
+      "issuer": "Bank of Baroda (BoB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Bank of Baroda RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "817250",
+      "issuer": "Bank of Baroda (BoB)",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Select",
+      "product_hint": "Bank of Baroda RuPay Select Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "457865",
+      "issuer": "Bank of Baroda (BoB)",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "Bank of Baroda Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652930",
+      "issuer": "Bank of Baroda (BoB)",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Easy / Premier",
+      "product_hint": "BOBCARD RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607105",
+      "issuer": "Union Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "Union Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652210",
+      "issuer": "Union Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Union Bank RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "508556",
+      "issuer": "Union Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic",
+      "product_hint": "Union Bank RuPay Classic Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437560",
+      "issuer": "IndusInd Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature / Legend",
+      "product_hint": "IndusInd Bank Legend / Pinnacle Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524196",
+      "issuer": "IndusInd Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "IndusInd Bank Mastercard Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437561",
+      "issuer": "IndusInd Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum / Signature",
+      "product_hint": "IndusInd Bank Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652220",
+      "issuer": "IndusInd Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "IndusInd Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437562",
+      "issuer": "Federal Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature / Celesta",
+      "product_hint": "Federal Bank Celesta / Imperio Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437563",
+      "issuer": "Federal Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum / Celesta",
+      "product_hint": "Federal Bank Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607125",
+      "issuer": "Federal Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Federal Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652230",
+      "issuer": "Federal Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Signet / Platinum",
+      "product_hint": "Federal Bank RuPay Signet Debit Card",
       "country_code": "IN"
     }
   ]

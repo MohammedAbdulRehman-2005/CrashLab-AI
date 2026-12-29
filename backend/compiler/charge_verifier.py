@@ -240,7 +240,7 @@ def verify_charge(
 
     calc_steps = trace_to_calculation_steps(eval_res.trace)
     used_rule_ids = collect_trace_rule_ids(eval_res)
-    ev_refs = build_evidence_refs(report, used_rule_ids, doc)
+    ev_refs = build_evidence_refs(report, used_rule_ids, doc, eval_res=eval_res)
     if tax_master_doc is not None:
         tax_ids = [
             vr.rule.rule_id
@@ -298,7 +298,7 @@ def verify_charge(
             calc_steps.extend(trace_to_calculation_steps(ren_res.trace))
             if ren_res.rule_id:
                 used_rule_ids.append(ren_res.rule_id)
-                ev_refs = build_evidence_refs(report, used_rule_ids, doc)
+                ev_refs = build_evidence_refs(report, used_rule_ids, doc, eval_res=eval_res)
 
     expected_compared = (
         expected_base
