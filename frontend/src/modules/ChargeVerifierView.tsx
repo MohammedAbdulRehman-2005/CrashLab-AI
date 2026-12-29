@@ -492,6 +492,7 @@ export function ChargeVerifierView({
         product_id: binRes.recommended_product_id!,
         document_id: binRes.recommended_document_id ?? "",
         variant: nextVariant,
+        tax_included: true,
         gst_rate_percent: detectedType === "debit" ? "18" : "",
         charge_type:
           detectedType === "debit"
@@ -499,7 +500,11 @@ export function ChargeVerifierView({
             : CHARGE_TYPES.find((c) => c.value === prev.charge_type)?.cardTypes.includes("credit")
               ? prev.charge_type
               : "late_payment_fee",
-        fee_assessment_date: chosen?.latest_effective_from ?? prev.fee_assessment_date,
+        fee_assessment_date:
+          chosen?.latest_effective_from &&
+          (!prev.fee_assessment_date || prev.fee_assessment_date < chosen.latest_effective_from)
+            ? chosen.latest_effective_from
+            : prev.fee_assessment_date || "2026-08-15",
       }));
       setActivePresetId("");
     }
