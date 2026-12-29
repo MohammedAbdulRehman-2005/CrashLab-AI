@@ -86,6 +86,7 @@ export function SimulatorView({ products, onJumpToEvidence }: Props) {
           ((p.card_type ?? "credit") === "credit" ? 2000 : 0) +
           (p.has_verified_rules ? 1000 : 0) +
           (p.latest_effective_from ? 800 : 0) +
+          (p.latest_effective_from && p.latest_effective_from >= "2024-01-01" ? 300 : 0) +
           (p.product_id.includes("master-mitc") ? 500 : 0) +
           p.verified_rule_count;
         return score(b) - score(a);
