@@ -684,6 +684,9 @@ NON-NEGOTIABLE RULES:
    - cash_advance_fee
    - cashback_cap_exclusion
    - interest_revolving_charge
+   - debit_amc
+   - atm_withdrawal_fee
+   - card_replacement_fee
 5. Format monetary amounts (`reported_amount_inr`, `outstanding_balance_inr`,
    `transaction_amount_inr`) as plain decimal strings without currency symbols or commas
    (e.g., "1062.00", "12500.00").

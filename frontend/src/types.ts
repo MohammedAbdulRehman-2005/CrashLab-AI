@@ -90,11 +90,23 @@ export interface DiscoveredLink {
   allowed_domain: boolean;
 }
 
+export type CardType = "credit" | "debit";
+
+export type CardNetwork =
+  | "Visa"
+  | "Mastercard"
+  | "RuPay"
+  | "Amex"
+  | "Diners"
+  | "Discover"
+  | "Unknown";
+
 export interface DocumentRecord {
   document_id: string;
   issuer: string;
   product_name: string;
   variant: string | null;
+  card_type?: CardType;
   document_kind: string;
   title: string | null;
   source_url: string | null;
@@ -224,7 +236,10 @@ export type ChargeType =
   | "forex_dcc_fee"
   | "cash_advance_fee"
   | "cashback_cap_exclusion"
-  | "interest_revolving_charge";
+  | "interest_revolving_charge"
+  | "debit_amc"
+  | "atm_withdrawal_fee"
+  | "card_replacement_fee";
 
 export type CostHorizon =
   | "one_time"
@@ -268,6 +283,7 @@ export interface ContractVersionSummary {
   issuer: string;
   product_name: string;
   variant: string | null;
+  card_type?: CardType;
   document_kind: string;
   title: string | null;
   provenance: string;
@@ -292,6 +308,7 @@ export interface ProductCatalogEntry {
   issuer: string;
   product_name: string;
   variant: string | null;
+  card_type?: CardType;
   version_count: number;
   has_verified_rules: boolean;
   verified_rule_count: number;
@@ -308,6 +325,7 @@ export interface ContractTimelineResponse {
   issuer: string;
   product_name: string;
   variant: string | null;
+  card_type?: CardType;
   versions: ContractVersionSummary[];
   supersession_edges: Array<Record<string, string>>;
   notes: string[];
@@ -461,6 +479,7 @@ export interface ChargeFieldDescriptor {
 
 export interface ChargeTypeSchemaResponse {
   charge_type: ChargeType;
+  card_types?: CardType[];
   financial_direction?: FinancialDirection;
   title: string;
   description: string;
@@ -542,6 +561,10 @@ export interface ChargeVerificationRequest {
   prior_period_cashback_inr?: string | null;
   previous_cycle_paid_in_full?: boolean | null;
   credit_limit_inr?: string | null;
+  monthly_atm_tx_count?: number | null;
+  atm_network_scope?: "any" | "own_bank" | "other_bank" | "international" | null;
+  location_tier?: "any" | "metro" | "non_metro" | null;
+  monthly_average_balance_inr?: string | null;
   notice_days_given?: number | null;
   interest_charged_on_unpaid_taxes_or_penalties?: boolean | null;
   is_hypothetical_simulation?: boolean;
@@ -563,6 +586,9 @@ export interface ChargeVerificationResponse {
   confidence: AssessmentConfidence;
   evidence_quality: EvidenceQuality;
   applicable_contract_version: ContractVersionSummary | null;
+  primary_product_document?: ContractVersionSummary | null;
+  inherited_master_mitc_document?: ContractVersionSummary | null;
+  hierarchical_resolution_note?: string | null;
   version_match_status: VersionMatchStatus;
   applicable_rule_id: string | null;
   applicable_rule_summary: string | null;
@@ -998,4 +1024,21 @@ export interface DossierExportRequest {
   verification?: ChargeVerificationResponse | null;
   verification_request?: ChargeVerificationRequest | null;
   recipient_label?: string;
+}
+
+export interface BinLookupResponse {
+  bin_prefix: string;
+  bin_known: boolean;
+  issuer: string | null;
+  card_type: CardType | null;
+  network: CardNetwork;
+  card_tier: string | null;
+  product_hint: string | null;
+  country_code: string | null;
+  registry_match: boolean;
+  matched_products: ProductCatalogEntry[];
+  recommended_product_id: string | null;
+  recommended_document_id: string | null;
+  upload_prompt: string | null;
+  privacy_note: string;
 }

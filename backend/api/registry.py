@@ -16,7 +16,7 @@ from backend.acquisition.httpx_fetcher import FetchError
 from backend.acquisition.pdf_processor import render_single_page_png
 from backend.acquisition.playwright_fetcher import PlaywrightAcquisitionError
 from backend.acquisition.service import read_safe_document_bytes
-from backend.schemas.common import AcquisitionMethod, ProvenanceKind
+from backend.schemas.common import AcquisitionMethod, CardType, ProvenanceKind
 from backend.schemas.evidence import (
     AcquireUrlRequest,
     AcquisitionResponse,
@@ -217,6 +217,7 @@ async def upload_public_pdf(
     issuer: str = Form(..., min_length=2, max_length=120),
     product_name: str = Form(..., min_length=2, max_length=160),
     variant: str | None = Form(default=None, max_length=120),
+    card_type: CardType = Form(default="credit"),
     document_kind: DocumentKind = Form(default=DocumentKind.OTHER_CONTRACTUAL),
     supersedes_document_id: str | None = Form(default=None),
 ) -> AcquisitionResponse:
@@ -259,6 +260,7 @@ async def upload_public_pdf(
             issuer=issuer,
             product_name=product_name,
             variant=variant or None,
+            card_type=card_type,
             document_kind=document_kind,
             acquisition_method=AcquisitionMethod.USER_UPLOAD,
             provenance=ProvenanceKind.USER_UPLOAD_PUBLIC,

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from backend.schemas.evidence import DocumentRecord
 from backend.schemas.rules import (
+    AtmWithdrawalFeeParams,
     CashbackLimitParams,
     FinancialRule,
     ForeignTransactionFeeParams,
@@ -175,6 +176,11 @@ def infer_fee_subtype(
         if "international" in cat and "domestic" not in cat:
             return "international_atm"
         return "default"
+
+    if rule_type == RuleType.ATM_WITHDRAWAL_FEE:
+        if isinstance(params, AtmWithdrawalFeeParams):
+            return f"{params.atm_network_scope}:{params.location_tier}"
+        return cat or "any:any"
 
     return "default"
 

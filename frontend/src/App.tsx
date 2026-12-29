@@ -516,6 +516,7 @@ export default function App() {
                 products={products}
                 presets={presets}
                 onJumpToEvidence={handleJumpToEvidence}
+                onRefreshCatalog={refreshCore}
               />
             )}
 

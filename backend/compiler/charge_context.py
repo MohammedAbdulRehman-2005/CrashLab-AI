@@ -118,6 +118,25 @@ def build_interpreter_context(
         if req.previous_cycle_paid_in_full is not None:
             ctx["previous_cycle_paid_in_full"] = req.previous_cycle_paid_in_full
 
+    elif req.charge_type == ChargeType.DEBIT_AMC:
+        if req.annual_spend_inr is not None:
+            ctx["annual_spend_inr"] = str(req.annual_spend_inr)
+        if req.monthly_average_balance_inr is not None:
+            ctx["monthly_average_balance_inr"] = str(req.monthly_average_balance_inr)
+
+    elif req.charge_type == ChargeType.ATM_WITHDRAWAL_FEE:
+        if req.monthly_atm_tx_count is not None:
+            ctx["monthly_atm_tx_count"] = req.monthly_atm_tx_count
+        if req.transaction_amount_inr is not None:
+            ctx["transaction_amount_inr"] = str(req.transaction_amount_inr)
+        if req.atm_network_scope is not None:
+            ctx["atm_network_scope"] = req.atm_network_scope
+        if req.location_tier is not None:
+            ctx["location_tier"] = req.location_tier
+
+    elif req.charge_type == ChargeType.CARD_REPLACEMENT_FEE:
+        pass
+
     return ctx, missing
 
 

@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from backend.acquisition.cropper import build_crop_image_url, locate_evidence_region
 from backend.compiler.charge_schemas import CHARGE_TYPE_FINANCIAL_DIRECTION
+from backend.compiler.conflict_helpers import conflict_applies_to_query
 from backend.compiler.decimal_context import ZERO
 from backend.compiler.normalization import load_pdf_bytes_if_available
 from backend.config import Settings
@@ -153,30 +154,32 @@ def relevant_conflicts_for_rule_type(
     report: CompilationReport,
     rule_type: RuleType,
     transaction_category: str | None = None,
+    *,
+    variant: str | None = None,
+    atm_network_scope: str | None = None,
+    location_tier: str | None = None,
 ) -> tuple[list[ConflictingClauseFinding], list[ConflictingClauseFinding]]:
-    """Return `(blocking_conflicts_for_rule_type, all_relevant_conflicts)`.
-
-    Only findings with `is_blocking=True` and `conflict_severity == 'blocking_rule_conflict'`
-    force hard abstention; `document_metadata_warning` findings attach as non-blocking warnings.
-    """
+    """Return `(blocking_conflicts_for_query, all_relevant_conflicts)` scoped to query dimensions."""
     same_type = [c for c in report.conflicting_clauses if c.rule_type == rule_type.value]
-    blocking_candidates = [
+    blocking = [
         c
         for c in same_type
-        if c.is_blocking and c.conflict_severity == "blocking_rule_conflict"
+        if c.is_blocking
+        and c.conflict_severity == "blocking_rule_conflict"
+        and conflict_applies_to_query(
+            find_rule_by_id(report, c.rule_a_id),
+            find_rule_by_id(report, c.rule_b_id),
+            rule_type,
+            transaction_category=transaction_category,
+            variant=variant,
+            atm_network_scope=atm_network_scope,
+            location_tier=location_tier,
+            finding_value_a=c.value_a,
+            finding_value_b=c.value_b,
+            finding_summary=c.summary,
+        )
     ]
-    if rule_type == RuleType.CASHBACK_LIMIT and transaction_category and blocking_candidates:
-        req_cat = transaction_category.strip().lower()
-        blocking = [
-            c
-            for c in blocking_candidates
-            if req_cat in c.value_a.lower()
-            or req_cat in c.value_b.lower()
-            or req_cat in c.summary.lower()
-        ]
-    else:
-        blocking = blocking_candidates
-
+    non_blocking_same = [c for c in same_type if not c.is_blocking]
     doc_level = [
         c
         for c in report.conflicting_clauses
@@ -185,7 +188,7 @@ def relevant_conflicts_for_rule_type(
     ]
     seen_ids: set[tuple[str, str, str]] = set()
     all_rel: list[ConflictingClauseFinding] = []
-    for item in [*same_type, *doc_level]:
+    for item in [*blocking, *non_blocking_same, *doc_level]:
         key = (item.rule_a_id, item.rule_b_id, item.conflict_dimension)
         if key not in seen_ids:
             seen_ids.add(key)

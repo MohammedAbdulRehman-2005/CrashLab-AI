@@ -21,8 +21,9 @@ from backend.compiler.normalization import (
     resolve_rule_subtype,
     resolve_rule_variant,
 )
-from backend.schemas.common import VerificationStatus
+from backend.schemas.common import TableMatchStatus, TextualMatchStatus, VerificationStatus
 from backend.schemas.rules import (
+    AtmWithdrawalFeeParams,
     CashbackLimitParams,
     FinancialRule,
     ForeignTransactionFeeParams,
@@ -177,17 +178,49 @@ def disambiguate_candidate_rules(
             if len(general) == 1:
                 candidates = general
 
+    if len(candidates) > 1 and req.rule_type == RuleType.ATM_WITHDRAWAL_FEE:
+        req_scope = (ctx_str(req.context, "atm_network_scope") or "").lower()
+        req_tier = (ctx_str(req.context, "location_tier") or "").lower()
+        if req_scope:
+            scoped = [
+                c
+                for c in candidates
+                if isinstance(c.parameters, AtmWithdrawalFeeParams)
+                and c.parameters.atm_network_scope == req_scope
+            ]
+            if scoped:
+                candidates = scoped
+        if len(candidates) > 1 and req_tier:
+            tiered = [
+                c
+                for c in candidates
+                if isinstance(c.parameters, AtmWithdrawalFeeParams)
+                and c.parameters.location_tier == req_tier
+            ]
+            if tiered:
+                candidates = tiered
+
     return candidates, None, []
 
 
 def find_verified_gst_rate(
     report: CompilationReport, as_of_date: date | None
 ) -> tuple[Decimal | None, FinancialRule | None]:
-    """Locate a verified TAX_RULE effective on `as_of_date`."""
+    """Locate a verified TAX_RULE effective on `as_of_date` (or unique verbatim co-doc tax clause)."""
     rules, _ = select_verified_rules(report, RuleType.TAX_RULE, as_of_date)
     for r in rules:
         if isinstance(r.parameters, TaxRuleParams):
             return r.parameters.rate_percent, r
+    co_doc = [
+        vr.rule for vr in report.rules
+        if vr.rule is not None and vr.rule.rule_type == RuleType.TAX_RULE
+        and isinstance(vr.rule.parameters, TaxRuleParams)
+        and vr.textual_match_status in {TextualMatchStatus.EXACT_MATCH, TextualMatchStatus.NORMALIZED_MATCH}
+        and vr.table_match_status != TableMatchStatus.ROW_MISMATCH
+        and vr.issues and all(i.code == "missing_effective_date" for i in vr.issues)
+    ]
+    if co_doc and len({r.parameters.rate_percent for r in co_doc}) == 1:
+        return co_doc[0].parameters.rate_percent, co_doc[0]
     return None, None
 
 

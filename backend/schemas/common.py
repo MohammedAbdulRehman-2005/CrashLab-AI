@@ -110,6 +110,7 @@ class SemanticVerificationStatus(StrEnum):
     FLAGGED_CONFLICT = "flagged_conflict"
 
 
+CardType = Literal["credit", "debit"]
 EffectiveDateSource = Literal["explicit_clause", "table_footer", "document_header"]
 
 

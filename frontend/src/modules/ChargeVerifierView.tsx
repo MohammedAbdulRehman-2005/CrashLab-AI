@@ -1,115 +1,130 @@
-import { type DragEvent, type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  BookOpen,
+  type DragEvent,
+  type FormEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
   Calculator,
-  CheckSquare,
   ChevronDown,
   ChevronRight,
   Crop,
-  ExternalLink,
-  FileDown,
   FileSearch,
   ImagePlus,
   MessageSquareText,
-  Scale,
   ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
 import {
   exportForensicDossierPdf,
-  getPageCropUrl,
   parseChargeIntake,
   verifyCharge,
 } from "../api";
 import type {
+  BinLookupResponse,
+  CardType,
   ChargeType,
   ChargeVerificationRequest,
   ChargeVerificationResponse,
   ChargeVerifierPreset,
+  DocumentRecord,
   EvidenceJumpTarget,
   IntakeParseResponse,
   ProductCatalogEntry,
 } from "../types";
-import {
-  AttributePill,
-  Badge,
-  confidenceTone,
-  ErrorAlert,
-  evidenceQualityTone,
-  FindingStatusBadge,
-  HypotheticalBanner,
-  impactTone,
-  Panel,
-  RegulatoryStatusBadge,
-} from "../components/ui";
-import { ExportPanel } from "../components/ExportPanel";
-import {
-  ConflictingClausesAlert,
-  CroppedEvidenceImage,
-  ExecutionTransparencyInspector,
-} from "../components/ForensicEvidence";
+import { Badge, ErrorAlert, Panel } from "../components/ui";
+import { CardBinAndUploadBar } from "../components/CardBinAndUploadBar";
 import { Contract3DPass, Tilt3DCard } from "../components/Motion3D";
-import {
-  containsLikelyCardNumber,
-  formatHumanLabel,
-  formatInr,
-  shortHash,
-} from "../utils/format";
+import { VerdictWorkspace } from "../components/VerdictWorkspace";
+import { containsLikelyCardNumber } from "../utils/format";
 
 interface Props {
   products: ProductCatalogEntry[];
   presets: ChargeVerifierPreset[];
   onJumpToEvidence: (target: EvidenceJumpTarget) => void;
+  onRefreshCatalog?: () => Promise<void>;
 }
 
-const CHARGE_TYPES: Array<{ value: ChargeType; label: string; hint: string }> = [
+const CHARGE_TYPES: Array<{
+  value: ChargeType;
+  label: string;
+  hint: string;
+  cardTypes: CardType[];
+}> = [
   {
     value: "late_payment_fee",
     label: "Late Payment Fee",
     hint: "Slab boundary, due date, credit date, MAD & RBI 3-day grace check",
+    cardTypes: ["credit"],
   },
   {
     value: "joining_fee",
     label: "Joining Fee",
     hint: "First-year fee & spend-based reversal window",
+    cardTypes: ["credit"],
   },
   {
     value: "renewal_fee",
     label: "Renewal / Annual Fee",
     hint: "Subsequent-year annual charge & spend waiver eligibility",
+    cardTypes: ["credit"],
   },
   {
     value: "annual_fee_waiver",
     label: "Annual Fee Waiver",
     hint: "Qualifying annual spend vs threshold & excluded categories",
+    cardTypes: ["credit"],
   },
   {
     value: "forex_dcc_fee",
     label: "Forex / DCC Markup Fee",
-    hint: "Foreign currency markup & Dynamic Currency Conversion",
+    hint: "Foreign currency markup & Dynamic Currency Conversion (Credit & Debit)",
+    cardTypes: ["credit", "debit"],
   },
   {
     value: "cash_advance_fee",
     label: "Cash Advance Fee",
     hint: "ATM cash withdrawal percentage & min/max fee floor",
+    cardTypes: ["credit"],
   },
   {
     value: "cashback_cap_exclusion",
     label: "Cashback Cap / Exclusion",
     hint: "Merchant category eligibility, rate & periodic cap verification",
+    cardTypes: ["credit"],
   },
   {
     value: "interest_revolving_charge",
     label: "Interest / Revolving Charge",
     hint: "Finance charge verification where methodology & inputs suffice",
+    cardTypes: ["credit"],
+  },
+  {
+    value: "debit_amc",
+    label: "Debit Annual Maintenance (AMC)",
+    hint: "Debit card annual / issuance fee & spend or MAB waiver check",
+    cardTypes: ["debit"],
+  },
+  {
+    value: "atm_withdrawal_fee",
+    label: "ATM Withdrawal Fee",
+    hint: "Free monthly ATM count, own/other bank & metro/non-metro slab check",
+    cardTypes: ["debit"],
+  },
+  {
+    value: "card_replacement_fee",
+    label: "Card Replacement Fee",
+    hint: "Physical debit card re-issuance / replacement fee + GST",
+    cardTypes: ["debit"],
   },
 ];
 
 interface FormState {
   product_id: string;
+  document_id: string;
   charge_type: ChargeType;
   reported_amount_inr: string;
   tax_included: boolean;
@@ -133,16 +148,21 @@ interface FormState {
   revolving_days: string;
   previous_cycle_paid_in_full: string;
   interest_charged_on_unpaid_taxes_or_penalties: boolean;
+  monthly_atm_tx_count: string;
+  atm_network_scope: "any" | "own_bank" | "other_bank" | "international";
+  location_tier: "any" | "metro" | "non_metro";
+  monthly_average_balance_inr: string;
   include_carbon_synthesis: boolean;
   is_hypothetical_simulation: boolean;
 }
 
 const DEFAULT_FORM: FormState = {
   product_id: "",
+  document_id: "",
   charge_type: "late_payment_fee",
   reported_amount_inr: "",
   tax_included: true,
-  fee_assessment_date: "2025-05-15",
+  fee_assessment_date: "2026-08-15",
   outstanding_balance_inr: "",
   statement_date: "",
   payment_due_date: "",
@@ -162,7 +182,11 @@ const DEFAULT_FORM: FormState = {
   revolving_days: "",
   previous_cycle_paid_in_full: "no",
   interest_charged_on_unpaid_taxes_or_penalties: false,
-  include_carbon_synthesis: false,
+  monthly_atm_tx_count: "",
+  atm_network_scope: "other_bank",
+  location_tier: "metro",
+  monthly_average_balance_inr: "",
+  include_carbon_synthesis: true,
   is_hypothetical_simulation: false,
 };
 
@@ -190,10 +214,7 @@ function buildQuickChips(presets: ChargeVerifierPreset[]): QuickChip[] {
       p.preset_id.includes("millennia_v2_online_cap") ||
       (p.preset_id.includes("millennia") && p.request.charge_type === "cashback_cap_exclusion"),
   );
-  pick(
-    "HDFC Late Fee Slab",
-    (p) => p.preset_id.includes("hdfc_mitc_late_fee"),
-  );
+  pick("HDFC Late Fee Slab", (p) => p.preset_id.includes("hdfc_mitc_late_fee"));
   pick(
     "ICICI Historical Abstain",
     (p) => p.preset_id.includes("icici") || p.preset_id.includes("historical_abstain"),
@@ -213,14 +234,21 @@ const MAX_INTAKE_IMAGE_BYTES = 5 * 1024 * 1024;
 const INPUT_CLASS =
   "mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)]";
 
-export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Props) {
+export function ChargeVerifierView({
+  products,
+  presets,
+  onJumpToEvidence,
+  onRefreshCatalog,
+}: Props) {
   const [form, setForm] = useState<FormState>(DEFAULT_FORM);
+  const [cardTypeFilter, setCardTypeFilter] = useState<"all" | CardType>("all");
+  const [pendingUploadedDocId, setPendingUploadedDocId] = useState<string | null>(null);
   const [activePresetId, setActivePresetId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ChargeVerificationResponse | null>(null);
 
-  // Phase 1: Multimodal Redacted Intake Bar state
+  // Multimodal Redacted Intake Bar state
   const [intakeOpen, setIntakeOpen] = useState(false);
   const [intakeText, setIntakeText] = useState("");
   const [intakeFile, setIntakeFile] = useState<File | null>(null);
@@ -231,17 +259,34 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
   const [prefilledFields, setPrefilledFields] = useState<Set<string>>(new Set());
   const intakeFileRef = useRef<HTMLInputElement | null>(null);
 
-  // Phase 1: One-click Forensic Dossier PDF export state
+  // Forensic Dossier PDF export state
   const [dossierBusy, setDossierBusy] = useState(false);
   const [dossierError, setDossierError] = useState<string | null>(null);
 
   const quickChips = useMemo(() => buildQuickChips(presets), [presets]);
 
+  const visibleProducts = useMemo(() => {
+    if (cardTypeFilter === "all") return products;
+    return products.filter((p) => (p.card_type ?? "credit") === cardTypeFilter);
+  }, [products, cardTypeFilter]);
+
   const selectedProduct = useMemo(
-    () => products.find((p) => p.product_id === form.product_id) ?? products[0] ?? null,
-    [products, form.product_id],
+    () =>
+      products.find((p) => p.product_id === form.product_id) ??
+      visibleProducts[0] ??
+      products[0] ??
+      null,
+    [products, visibleProducts, form.product_id],
   );
 
+  const activeCardType: CardType = selectedProduct?.card_type ?? (cardTypeFilter === "debit" ? "debit" : "credit");
+
+  const visibleChargeTypes = useMemo(
+    () => CHARGE_TYPES.filter((ct) => ct.cardTypes.includes(activeCardType)),
+    [activeCardType],
+  );
+
+  // Auto-select initial product
   useEffect(() => {
     if (!form.product_id && products.length > 0) {
       const preferred = products.find((p) => p.has_verified_rules) ?? products[0];
@@ -252,6 +297,39 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       }));
     }
   }, [products, form.product_id]);
+
+  // Select newly uploaded & compiled document once catalog refreshes
+  useEffect(() => {
+    if (!pendingUploadedDocId || products.length === 0) return;
+    const match = products.find((p) => p.latest_document_id === pendingUploadedDocId);
+    if (match) {
+      const cType = match.card_type ?? "credit";
+      setCardTypeFilter(cType);
+      setForm((prev) => ({
+        ...prev,
+        product_id: match.product_id,
+        document_id: match.latest_document_id,
+        charge_type:
+          cType === "debit" &&
+          !CHARGE_TYPES.find((c) => c.value === prev.charge_type)?.cardTypes.includes("debit")
+            ? "debit_amc"
+            : prev.charge_type,
+        fee_assessment_date: match.latest_effective_from ?? prev.fee_assessment_date,
+      }));
+      setPendingUploadedDocId(null);
+    }
+  }, [pendingUploadedDocId, products]);
+
+  // Keep charge_type compatible when switching between Credit and Debit products
+  useEffect(() => {
+    if (visibleChargeTypes.length === 0) return;
+    if (!visibleChargeTypes.some((c) => c.value === form.charge_type)) {
+      setForm((prev) => ({
+        ...prev,
+        charge_type: visibleChargeTypes[0].value,
+      }));
+    }
+  }, [visibleChargeTypes, form.charge_type]);
 
   const piiWarning = useMemo(() => {
     const textValues = [
@@ -280,6 +358,57 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       ? "ring-1 ring-[var(--sem-emerald-solid)] border-[var(--sem-emerald-solid)]"
       : "";
     return `${INPUT_CLASS} ${extra} ${highlight}`.trim();
+  }
+
+  function handleCardTypeFilterChange(nextFilter: "all" | CardType) {
+    setCardTypeFilter(nextFilter);
+    setActivePresetId("");
+    if (nextFilter === "all") return;
+    const filtered = products.filter((p) => (p.card_type ?? "credit") === nextFilter);
+    if (filtered.length > 0 && !filtered.some((p) => p.product_id === form.product_id)) {
+      const first = filtered.find((p) => p.has_verified_rules) ?? filtered[0];
+      setForm((prev) => ({
+        ...prev,
+        product_id: first.product_id,
+        document_id: "",
+        charge_type:
+          nextFilter === "debit"
+            ? "debit_amc"
+            : CHARGE_TYPES.find((c) => c.value === prev.charge_type)?.cardTypes.includes("credit")
+              ? prev.charge_type
+              : "late_payment_fee",
+        fee_assessment_date: first.latest_effective_from ?? prev.fee_assessment_date,
+      }));
+    }
+  }
+
+  function handleBinIdentified(binRes: BinLookupResponse) {
+    const detectedType: CardType | null = binRes.card_type;
+    if (detectedType) {
+      setCardTypeFilter(detectedType);
+    }
+    if (binRes.registry_match && binRes.recommended_product_id) {
+      const chosen =
+        products.find((p) => p.product_id === binRes.recommended_product_id) ??
+        binRes.matched_products[0];
+      setForm((prev) => ({
+        ...prev,
+        product_id: binRes.recommended_product_id!,
+        document_id: binRes.recommended_document_id ?? "",
+        charge_type:
+          detectedType === "debit"
+            ? "debit_amc"
+            : CHARGE_TYPES.find((c) => c.value === prev.charge_type)?.cardTypes.includes("credit")
+              ? prev.charge_type
+              : "late_payment_fee",
+        fee_assessment_date: chosen?.latest_effective_from ?? prev.fee_assessment_date,
+      }));
+      setActivePresetId("");
+    }
+  }
+
+  function handleContractUploaded(doc: DocumentRecord) {
+    setPendingUploadedDocId(doc.document_id);
   }
 
   function validateAndSetIntakeFile(file: File | null) {
@@ -321,13 +450,22 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       setIntakeResult(parsed);
 
       const filled = new Set<string>();
+      const matchedProd = parsed.matched_product_id
+        ? products.find((p) => p.product_id === parsed.matched_product_id)
+        : null;
+      if (matchedProd?.card_type) {
+        setCardTypeFilter(matchedProd.card_type);
+      }
+
       setForm((prev) => {
-        const next: FormState = { ...prev, is_hypothetical_simulation: false };
-        if (
-          parsed.matched_product_id &&
-          products.some((p) => p.product_id === parsed.matched_product_id)
-        ) {
-          next.product_id = parsed.matched_product_id;
+        const next: FormState = {
+          ...prev,
+          is_hypothetical_simulation: false,
+          include_carbon_synthesis: true,
+        };
+        if (matchedProd) {
+          next.product_id = matchedProd.product_id;
+          next.document_id = parsed.matched_document_id ?? "";
           filled.add("product_id");
         }
         if (parsed.charge_type) {
@@ -408,9 +546,17 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
 
   function applyPreset(preset: ChargeVerifierPreset, autoRun = true) {
     const req = preset.request;
+    const matchedProd = products.find((p) => p.product_id === req.product_id);
+    if (matchedProd?.card_type) {
+      setCardTypeFilter(matchedProd.card_type);
+    } else {
+      setCardTypeFilter("all");
+    }
+
     const nextForm: FormState = {
       ...DEFAULT_FORM,
       product_id: req.product_id || products[0]?.product_id || "",
+      document_id: req.document_id ?? "",
       charge_type: req.charge_type,
       reported_amount_inr: req.reported_amount_inr ?? "",
       tax_included: req.tax_included ?? true,
@@ -444,7 +590,12 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       interest_charged_on_unpaid_taxes_or_penalties: Boolean(
         req.interest_charged_on_unpaid_taxes_or_penalties,
       ),
-      include_carbon_synthesis: Boolean(req.include_carbon_synthesis),
+      monthly_atm_tx_count:
+        req.monthly_atm_tx_count != null ? String(req.monthly_atm_tx_count) : "",
+      atm_network_scope: req.atm_network_scope ?? "other_bank",
+      location_tier: req.location_tier ?? "metro",
+      monthly_average_balance_inr: req.monthly_average_balance_inr ?? "",
+      include_carbon_synthesis: true,
       is_hypothetical_simulation: Boolean(
         preset.is_hypothetical_demo || req.is_hypothetical_simulation,
       ),
@@ -468,6 +619,9 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       is_hypothetical_simulation: state.is_hypothetical_simulation,
     };
 
+    if (state.document_id.trim()) {
+      payload.document_id = state.document_id.trim();
+    }
     if (state.reported_amount_inr.trim()) {
       payload.reported_amount_inr = state.reported_amount_inr.trim();
     }
@@ -554,6 +708,26 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
         payload.interest_charged_on_unpaid_taxes_or_penalties =
           state.interest_charged_on_unpaid_taxes_or_penalties;
         break;
+      case "debit_amc":
+        if (state.annual_spend_inr.trim()) {
+          payload.annual_spend_inr = state.annual_spend_inr.trim();
+        }
+        if (state.monthly_average_balance_inr.trim()) {
+          payload.monthly_average_balance_inr = state.monthly_average_balance_inr.trim();
+        }
+        break;
+      case "atm_withdrawal_fee":
+        if (state.monthly_atm_tx_count.trim()) {
+          payload.monthly_atm_tx_count = Number(state.monthly_atm_tx_count);
+        }
+        payload.atm_network_scope = state.atm_network_scope;
+        payload.location_tier = state.location_tier;
+        if (state.transaction_amount_inr.trim()) {
+          payload.transaction_amount_inr = state.transaction_amount_inr.trim();
+        }
+        break;
+      case "card_replacement_fee":
+        break;
     }
 
     return payload;
@@ -588,20 +762,9 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
     void executeVerification(form);
   }
 
-  const diffNumber =
-    result?.monetary_difference_inr != null ? Number(result.monetary_difference_inr) : null;
-  const diffColor =
-    result?.finding_status === "potential_discrepancy"
-      ? "var(--sem-rose-ink)"
-      : diffNumber === 0
-        ? "var(--sem-emerald-ink)"
-        : "var(--sem-amber-ink)";
-
-  const versionMatched = result?.version_match_status === "matched";
-  const isBenefitResult =
-    result?.financial_direction === "benefit" ||
-    result?.charge_type === "cashback_cap_exclusion";
   const isBenefitForm = form.charge_type === "cashback_cap_exclusion";
+  const creditCount = products.filter((p) => (p.card_type ?? "credit") === "credit").length;
+  const debitCount = products.filter((p) => p.card_type === "debit").length;
 
   return (
     <div className="space-y-4">
@@ -658,623 +821,778 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
       )}
       {error && <ErrorAlert message={error} onDismiss={() => setError(null)} />}
 
-      {/* Above-the-Fold 40% Left / 60% Right Forensic Split Workspace */}
+      {/* Above-the-Fold 40% Sticky Left / 60% Right Forensic Split Workspace */}
       <div className="grid items-start gap-4 lg:grid-cols-[2fr_3fr]">
-        {/* Left (40%): Scenario Parameters Form */}
-        <Panel className="no-print" title="Scenario Parameters">
-          {/* Phase 1: Collapsible Multimodal Redacted Intake Bar */}
-          <div className="mb-3.5 overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)]">
-            <button
-              type="button"
-              aria-expanded={intakeOpen}
-              onClick={() => setIntakeOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
-            >
-              <span className="inline-flex min-w-0 items-center gap-1.5">
-                <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
-                <span className="truncate">
-                  Paste Redacted Bank SMS or Drop Charge Screenshot
+        {/* Left (40%): Sticky Scenario Parameters Column (eliminates blank left void) */}
+        <div className="min-w-0 lg:sticky lg:top-16 lg:self-start no-print">
+          <Panel title="Scenario Parameters">
+            {/* Safe 6-8 Digit BIN Identification + 1-Click Any-Bank Live Upload */}
+            <CardBinAndUploadBar
+              onBinIdentified={handleBinIdentified}
+              onContractUploadedAndCompiled={handleContractUploaded}
+              onRefreshCatalog={onRefreshCatalog}
+            />
+
+            {/* Collapsible Multimodal Redacted Intake Bar */}
+            <div className="mb-3.5 overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)]">
+              <button
+                type="button"
+                aria-expanded={intakeOpen}
+                onClick={() => setIntakeOpen((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
+                  <span className="truncate">
+                    Paste Redacted Bank SMS or Drop Charge Screenshot
+                  </span>
                 </span>
-              </span>
-              {intakeOpen ? (
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
-              )}
-            </button>
+                {intakeOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" />
+                )}
+              </button>
 
-            <div className="accordion-grid" data-open={intakeOpen ? "true" : "false"}>
-              <div className="accordion-inner">
-                <div className="space-y-2.5 border-t border-[var(--border-hairline)] p-3 text-xs">
-                  {intakeBusy && <div className="top-loading-bar rounded-full" aria-hidden="true" />}
+              <div className="accordion-grid" data-open={intakeOpen ? "true" : "false"}>
+                <div className="accordion-inner">
+                  <div className="space-y-2.5 border-t border-[var(--border-hairline)] p-3 text-xs">
+                    {intakeBusy && <div className="top-loading-bar rounded-full" aria-hidden="true" />}
 
-                  <label className="block">
-                    <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
-                      Bank SMS / Email Alert Text
-                    </span>
-                    <textarea
-                      rows={3}
-                      aria-label="Bank SMS or Email Alert Text"
-                      placeholder="e.g. Alert: Rs. 1,062.00 Late Payment Fee (incl. GST) debited on HDFC Millennia xx4111 on 15-Aug-2026. Total Due Rs. 12,500.00."
-                      value={intakeText}
-                      onChange={(e) => setIntakeText(e.target.value)}
-                      className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)]"
-                    />
-                  </label>
+                    <label className="block">
+                      <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
+                        Bank SMS / Email Alert Text
+                      </span>
+                      <textarea
+                        rows={3}
+                        aria-label="Bank SMS or Email Alert Text"
+                        placeholder="e.g. Alert: Rs. 1,062.00 Late Payment Fee (incl. GST) debited on HDFC Millennia xx4111 on 15-Aug-2026. Total Due Rs. 10,001.00."
+                        value={intakeText}
+                        onChange={(e) => setIntakeText(e.target.value)}
+                        className="mt-1 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)]"
+                      />
+                    </label>
 
-                  {/* Drag & Drop / File Picker for Cropped Charge Screenshot */}
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIntakeDragging(true);
-                    }}
-                    onDragLeave={() => setIntakeDragging(false)}
-                    onDrop={handleIntakeDrop}
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-2.5 py-2 transition-colors ${
-                      intakeDragging
-                        ? "border-[var(--border-strong)] bg-[var(--bg-elevated)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
-                      {intakeFile ? (
-                        <span className="truncate mono text-[11px] text-[var(--ink-primary)]">
-                          {intakeFile.name} ({(intakeFile.size / 1024).toFixed(0)} KB)
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-[var(--ink-muted)]">
-                          Drop cropped charge screenshot (PNG/JPG/WebP, max 5 MB)
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      {intakeFile && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIntakeDragging(true);
+                      }}
+                      onDragLeave={() => setIntakeDragging(false)}
+                      onDrop={handleIntakeDrop}
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-2.5 py-2 transition-colors ${
+                        intakeDragging
+                          ? "border-[var(--border-strong)] bg-[var(--bg-elevated)]"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <ImagePlus className="h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
+                        {intakeFile ? (
+                          <span className="truncate mono text-[11px] text-[var(--ink-primary)]">
+                            {intakeFile.name} ({(intakeFile.size / 1024).toFixed(0)} KB)
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-[var(--ink-muted)]">
+                            Drop cropped charge screenshot (PNG/JPG/WebP, max 5 MB)
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {intakeFile && (
+                          <button
+                            type="button"
+                            aria-label="Remove screenshot"
+                            onClick={() => {
+                              setIntakeFile(null);
+                              if (intakeFileRef.current) intakeFileRef.current.value = "";
+                            }}
+                            className="rounded p-0.5 text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          aria-label="Remove screenshot"
-                          onClick={() => {
-                            setIntakeFile(null);
-                            if (intakeFileRef.current) intakeFileRef.current.value = "";
-                          }}
-                          className="rounded p-0.5 text-[var(--ink-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--ink-primary)]"
+                          onClick={() => intakeFileRef.current?.click()}
+                          className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          Browse
                         </button>
-                      )}
+                        <input
+                          ref={intakeFileRef}
+                          type="file"
+                          aria-label="Upload charge screenshot"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => validateAndSetIntakeFile(e.target.files?.[0] ?? null)}
+                        />
+                      </div>
+                    </div>
+
+                    {intakeError && (
+                      <ErrorAlert message={intakeError} onDismiss={() => setIntakeError(null)} />
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10px] text-[var(--ink-muted)]">
+                        Card numbers, OTPs, emails &amp; phones are scrubbed pre-AI.
+                      </span>
                       <button
                         type="button"
-                        onClick={() => intakeFileRef.current?.click()}
-                        className="rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                        disabled={intakeBusy || (!intakeText.trim() && !intakeFile)}
+                        onClick={() => void handleParseIntake()}
+                        className="cta-primary inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-40"
                       >
-                        Browse
+                        <Sparkles className="h-3 w-3" />
+                        {intakeBusy ? "Scrubbing & Extracting…" : "Extract & Pre-fill"}
                       </button>
-                      <input
-                        ref={intakeFileRef}
-                        type="file"
-                        aria-label="Upload charge screenshot"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(e) => validateAndSetIntakeFile(e.target.files?.[0] ?? null)}
-                      />
                     </div>
+
+                    {intakeResult && (
+                      <div
+                        data-testid="intake-review-banner"
+                        className="space-y-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-[11px] animate-stagger-1"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {intakeResult.pii_redacted_count > 0 && (
+                            <Badge
+                              tone="emerald"
+                              icon={<ShieldCheck className="h-3 w-3 shrink-0" />}
+                            >
+                              Auto-scrubbed {intakeResult.pii_redacted_count} PII item(s) before AI
+                            </Badge>
+                          )}
+                          <Badge tone="neutral">
+                            Review pre-filled fields &amp; click Run Forensic Audit
+                          </Badge>
+                        </div>
+                        {intakeResult.confidence_notes.length > 0 && (
+                          <ul className="list-disc space-y-0.5 pl-4 text-[var(--ink-secondary)]">
+                            {intakeResult.confidence_notes.slice(0, 3).map((note, idx) => (
+                              <li key={idx}>{note}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {intakeResult.missing_fields.length > 0 && (
+                          <div
+                            style={{ color: "var(--sem-amber-ink)" }}
+                            className="mono text-[10px]"
+                          >
+                            Still needed: {intakeResult.missing_fields.join(", ")}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
+                </div>
+              </div>
+            </div>
 
-                  {intakeError && (
-                    <ErrorAlert message={intakeError} onDismiss={() => setIntakeError(null)} />
+            <form onSubmit={handleSubmit} className="space-y-3">
+              {/* 1. Credit / Debit Filter + Product & Contract */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    Card Issuer &amp; Contract
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Filter contracts by card type"
+                    className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-0.5 text-[10px]"
+                  >
+                    {(
+                      [
+                        { id: "all", label: `All (${products.length})` },
+                        { id: "credit", label: `Credit (${creditCount})` },
+                        { id: "debit", label: `Debit (${debitCount})` },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleCardTypeFilterChange(opt.id)}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${
+                          cardTypeFilter === opt.id
+                            ? "cta-primary"
+                            : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <select
+                  aria-label="Card Issuer and Contract"
+                  required
+                  value={form.product_id}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    const chosen = products.find((p) => p.product_id === nextId);
+                    setForm((prev) => ({
+                      ...prev,
+                      product_id: nextId,
+                      document_id: "",
+                      fee_assessment_date:
+                        chosen?.latest_effective_from ?? prev.fee_assessment_date,
+                    }));
+                    setActivePresetId("");
+                    setPrefilledFields((prev) => {
+                      const next = new Set(prev);
+                      next.delete("product_id");
+                      return next;
+                    });
+                  }}
+                  className={fieldInputClass("product_id")}
+                >
+                  {visibleProducts.length === 0 ? (
+                    <option value="">No registered contracts match this filter</option>
+                  ) : (
+                    visibleProducts.map((p) => (
+                      <option key={p.product_id} value={p.product_id}>
+                        {p.issuer} — {p.product_name}
+                        {p.variant ? ` (${p.variant})` : ""} [
+                        {(p.card_type ?? "credit") === "debit" ? "Debit" : "Credit"} ·{" "}
+                        {p.verified_rule_count} rules]
+                      </option>
+                    ))
                   )}
+                </select>
+              </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10px] text-[var(--ink-muted)]">
-                      Card numbers, OTPs, emails &amp; phones are scrubbed pre-AI.
-                    </span>
+              {/* 2. Charge Type */}
+              <label className="block text-xs">
+                <span className="font-medium text-[var(--ink-secondary)]">Category</span>
+                <select
+                  aria-label="Charge Type"
+                  value={form.charge_type}
+                  onChange={(e) => updateField("charge_type", e.target.value as ChargeType)}
+                  className={fieldInputClass("charge_type")}
+                >
+                  {visibleChargeTypes.map((ct) => (
+                    <option key={ct.value} value={ct.value}>
+                      {ct.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-[11px] text-[var(--ink-muted)]">
+                  {CHARGE_TYPES.find((c) => c.value === form.charge_type)?.hint}
+                </span>
+              </label>
+
+              {/* 3. Reported Amount & Assessment Date */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">
+                    {isBenefitForm
+                      ? "Credited Cashback / Benefit (INR)"
+                      : "Billed / Reported Charge (INR)"}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="e.g. 1180.00"
+                    value={form.reported_amount_inr}
+                    onChange={(e) => updateField("reported_amount_inr", e.target.value)}
+                    className={fieldInputClass("reported_amount_inr", "mono tabular-nums")}
+                  />
+                </label>
+
+                <label className="block text-xs">
+                  <span className="font-medium text-[var(--ink-secondary)]">Assessment Date</span>
+                  <input
+                    type="date"
+                    value={form.fee_assessment_date}
+                    onChange={(e) => updateField("fee_assessment_date", e.target.value)}
+                    className={fieldInputClass("fee_assessment_date", "mono tabular-nums")}
+                  />
+                </label>
+              </div>
+
+              {/* Tax Basis Toggle */}
+              {!isBenefitForm && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
+                  <span className="text-[var(--ink-secondary)]">Tax basis</span>
+                  <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
                     <button
                       type="button"
-                      disabled={intakeBusy || (!intakeText.trim() && !intakeFile)}
-                      onClick={() => void handleParseIntake()}
-                      className="cta-primary inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-40"
+                      onClick={() => updateField("tax_included", true)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        form.tax_included
+                          ? "cta-primary"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      }`}
                     >
-                      <Sparkles className="h-3 w-3" />
-                      {intakeBusy ? "Scrubbing & Extracting…" : "Extract & Pre-fill"}
+                      Tax Included (GST)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateField("tax_included", false)}
+                      className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        !form.tax_included
+                          ? "cta-primary"
+                          : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      }`}
+                    >
+                      Tax Excluded (Base)
                     </button>
                   </div>
+                </div>
+              )}
 
-                  {/* Extracted Review Banner (Never Auto-Executes) */}
-                  {intakeResult && (
-                    <div
-                      data-testid="intake-review-banner"
-                      className="space-y-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 text-[11px] animate-stagger-1"
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {intakeResult.pii_redacted_count > 0 && (
-                          <Badge
-                            tone="emerald"
-                            icon={<ShieldCheck className="h-3 w-3 shrink-0" />}
-                          >
-                            Auto-scrubbed {intakeResult.pii_redacted_count} PII item(s) before AI
-                          </Badge>
-                        )}
-                        <Badge tone="neutral">
-                          Review pre-filled fields &amp; click Run Forensic Audit
-                        </Badge>
-                      </div>
-                      {intakeResult.confidence_notes.length > 0 && (
-                        <ul className="list-disc space-y-0.5 pl-4 text-[var(--ink-secondary)]">
-                          {intakeResult.confidence_notes.slice(0, 3).map((note, idx) => (
-                            <li key={idx}>{note}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {intakeResult.missing_fields.length > 0 && (
-                        <div
-                          style={{ color: "var(--sem-amber-ink)" }}
-                          className="mono text-[10px]"
-                        >
-                          Still needed: {intakeResult.missing_fields.join(", ")}
-                        </div>
-                      )}
+              {/* Dynamic Charge-Type Specific Inputs */}
+              <div className="space-y-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                  {CHARGE_TYPES.find((c) => c.value === form.charge_type)?.label} Parameters
+                </div>
+
+                {form.charge_type === "late_payment_fee" && (
+                  <>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Statement Balance (INR)</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 12500.00"
+                          value={form.outstanding_balance_inr}
+                          onChange={(e) => updateField("outstanding_balance_inr", e.target.value)}
+                          className={fieldInputClass("outstanding_balance_inr", "mono tabular-nums")}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Payment Made (INR)</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 0.00"
+                          value={form.payment_amount_inr}
+                          onChange={(e) => updateField("payment_amount_inr", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
                     </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {/* 1. Product & Contract */}
-            <label className="block text-xs">
-              <span className="font-medium text-[var(--ink-secondary)]">
-                Card Issuer &amp; Contract
-              </span>
-              <select
-                aria-label="Card Issuer and Contract"
-                required
-                value={form.product_id}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  const chosen = products.find((p) => p.product_id === nextId);
-                  setForm((prev) => ({
-                    ...prev,
-                    product_id: nextId,
-                    fee_assessment_date:
-                      chosen?.latest_effective_from ?? prev.fee_assessment_date,
-                  }));
-                  setActivePresetId("");
-                  setPrefilledFields((prev) => {
-                    const next = new Set(prev);
-                    next.delete("product_id");
-                    return next;
-                  });
-                }}
-                className={fieldInputClass("product_id")}
-              >
-                {products.length === 0 ? (
-                  <option value="">No registered products found</option>
-                ) : (
-                  products.map((p) => (
-                    <option key={p.product_id} value={p.product_id}>
-                      {p.issuer} — {p.product_name}
-                      {p.variant ? ` (${p.variant})` : ""} [{p.verified_rule_count} rules]
-                    </option>
-                  ))
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Statement Date</span>
+                        <input
+                          type="date"
+                          value={form.statement_date}
+                          onChange={(e) => updateField("statement_date", e.target.value)}
+                          className={fieldInputClass("statement_date", "mono tabular-nums")}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Due Date</span>
+                        <input
+                          type="date"
+                          value={form.payment_due_date}
+                          onChange={(e) => updateField("payment_due_date", e.target.value)}
+                          className={fieldInputClass("payment_due_date", "mono tabular-nums")}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Credit Date</span>
+                        <input
+                          type="date"
+                          value={form.payment_credit_date}
+                          onChange={(e) => updateField("payment_credit_date", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">
+                          Minimum Due (INR, optional)
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 625.00"
+                          value={form.minimum_amount_due_inr}
+                          onChange={(e) => updateField("minimum_amount_due_inr", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Missed Cycles</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={24}
+                          value={form.missed_payment_cycles}
+                          onChange={(e) => updateField("missed_payment_cycles", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                    </div>
+                  </>
                 )}
-              </select>
-            </label>
 
-            {/* 2. Charge Type */}
-            <label className="block text-xs">
-              <span className="font-medium text-[var(--ink-secondary)]">Category</span>
-              <select
-                aria-label="Charge Type"
-                value={form.charge_type}
-                onChange={(e) => updateField("charge_type", e.target.value as ChargeType)}
-                className={fieldInputClass("charge_type")}
-              >
-                {CHARGE_TYPES.map((ct) => (
-                  <option key={ct.value} value={ct.value}>
-                    {ct.label}
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-[11px] text-[var(--ink-muted)]">
-                {CHARGE_TYPES.find((c) => c.value === form.charge_type)?.hint}
-              </span>
-            </label>
-
-            {/* 3. Reported Amount & Assessment Date */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs">
-                <span className="font-medium text-[var(--ink-secondary)]">
-                  {isBenefitForm
-                    ? "Credited Cashback / Benefit (INR)"
-                    : "Billed / Reported Charge (INR)"}
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="e.g. 1180.00"
-                  value={form.reported_amount_inr}
-                  onChange={(e) => updateField("reported_amount_inr", e.target.value)}
-                  className={fieldInputClass("reported_amount_inr", "mono tabular-nums")}
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="font-medium text-[var(--ink-secondary)]">Assessment Date</span>
-                <input
-                  type="date"
-                  value={form.fee_assessment_date}
-                  onChange={(e) => updateField("fee_assessment_date", e.target.value)}
-                  className={fieldInputClass("fee_assessment_date", "mono tabular-nums")}
-                />
-              </label>
-            </div>
-
-            {/* Tax Basis Toggle */}
-            {!isBenefitForm && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
-                <span className="text-[var(--ink-secondary)]">Tax basis</span>
-                <div className="inline-flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => updateField("tax_included", true)}
-                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                      form.tax_included
-                        ? "cta-primary"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    Tax Included (GST)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateField("tax_included", false)}
-                    className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                      !form.tax_included
-                        ? "cta-primary"
-                        : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
-                    }`}
-                  >
-                    Tax Excluded (Base)
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Dynamic Charge-Type Specific Inputs */}
-            <div className="space-y-2.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
-                {CHARGE_TYPES.find((c) => c.value === form.charge_type)?.label} Parameters
-              </div>
-
-              {form.charge_type === "late_payment_fee" && (
-                <>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Statement Balance (INR)</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 12500.00"
-                        value={form.outstanding_balance_inr}
-                        onChange={(e) => updateField("outstanding_balance_inr", e.target.value)}
-                        className={fieldInputClass("outstanding_balance_inr", "mono tabular-nums")}
-                      />
-                    </label>
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Payment Made (INR)</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 0.00"
-                        value={form.payment_amount_inr}
-                        onChange={(e) => updateField("payment_amount_inr", e.target.value)}
-                        className={`${INPUT_CLASS} mono tabular-nums`}
-                      />
-                    </label>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Statement Date</span>
-                      <input
-                        type="date"
-                        value={form.statement_date}
-                        onChange={(e) => updateField("statement_date", e.target.value)}
-                        className={fieldInputClass("statement_date", "mono tabular-nums")}
-                      />
-                    </label>
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Due Date</span>
-                      <input
-                        type="date"
-                        value={form.payment_due_date}
-                        onChange={(e) => updateField("payment_due_date", e.target.value)}
-                        className={fieldInputClass("payment_due_date", "mono tabular-nums")}
-                      />
-                    </label>
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Credit Date</span>
-                      <input
-                        type="date"
-                        value={form.payment_credit_date}
-                        onChange={(e) => updateField("payment_credit_date", e.target.value)}
-                        className={`${INPUT_CLASS} mono tabular-nums`}
-                      />
-                    </label>
-                  </div>
+                {form.charge_type === "joining_fee" && (
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     <label className="block text-xs">
                       <span className="text-[var(--ink-secondary)]">
-                        Minimum Due (INR, optional)
+                        Reversal Window Spend (INR)
                       </span>
                       <input
                         type="text"
                         inputMode="decimal"
-                        placeholder="e.g. 625.00"
-                        value={form.minimum_amount_due_inr}
-                        onChange={(e) => updateField("minimum_amount_due_inr", e.target.value)}
+                        placeholder="e.g. 30000.00"
+                        value={form.spend_within_window_inr}
+                        onChange={(e) => updateField("spend_within_window_inr", e.target.value)}
                         className={`${INPUT_CLASS} mono tabular-nums`}
                       />
                     </label>
                     <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Missed Cycles</span>
+                      <span className="text-[var(--ink-secondary)]">Days Since Issuance</span>
                       <input
                         type="number"
-                        min={1}
-                        max={24}
-                        value={form.missed_payment_cycles}
-                        onChange={(e) => updateField("missed_payment_cycles", e.target.value)}
+                        min={0}
+                        max={365}
+                        placeholder="e.g. 60"
+                        value={form.days_since_issuance}
+                        onChange={(e) => updateField("days_since_issuance", e.target.value)}
                         className={`${INPUT_CLASS} mono tabular-nums`}
                       />
                     </label>
                   </div>
-                </>
-              )}
+                )}
 
-              {form.charge_type === "joining_fee" && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">Reversal Window Spend (INR)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="e.g. 30000.00"
-                      value={form.spend_within_window_inr}
-                      onChange={(e) => updateField("spend_within_window_inr", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
-                    />
-                  </label>
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">Days Since Issuance</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={365}
-                      placeholder="e.g. 60"
-                      value={form.days_since_issuance}
-                      onChange={(e) => updateField("days_since_issuance", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
-                    />
-                  </label>
-                </div>
-              )}
+                {(form.charge_type === "renewal_fee" ||
+                  form.charge_type === "annual_fee_waiver") && (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">Annual Spend (INR)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 225000.00"
+                        value={form.annual_spend_inr}
+                        onChange={(e) => updateField("annual_spend_inr", e.target.value)}
+                        className={`${INPUT_CLASS} mono tabular-nums`}
+                      />
+                    </label>
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">Excluded Spend (INR)</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 10000.00"
+                        value={form.excluded_spend_inr}
+                        onChange={(e) => updateField("excluded_spend_inr", e.target.value)}
+                        className={`${INPUT_CLASS} mono tabular-nums`}
+                      />
+                    </label>
+                  </div>
+                )}
 
-              {(form.charge_type === "renewal_fee" ||
-                form.charge_type === "annual_fee_waiver") && (
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                {form.charge_type === "forex_dcc_fee" && (
+                  <>
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">
+                        Foreign Transaction Amount (INR)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 50000.00"
+                        value={form.transaction_amount_inr}
+                        onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
+                        className={fieldInputClass("transaction_amount_inr", "mono tabular-nums")}
+                      />
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={form.is_dcc_transaction}
+                        onChange={(e) => updateField("is_dcc_transaction", e.target.checked)}
+                      />
+                      Dynamic Currency Conversion (DCC)
+                    </label>
+                  </>
+                )}
+
+                {form.charge_type === "cash_advance_fee" && (
                   <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">Annual Spend (INR)</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="e.g. 225000.00"
-                      value={form.annual_spend_inr}
-                      onChange={(e) => updateField("annual_spend_inr", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
-                    />
-                  </label>
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">Excluded Spend (INR)</span>
+                    <span className="text-[var(--ink-secondary)]">Cash Withdrawal Amount (INR)</span>
                     <input
                       type="text"
                       inputMode="decimal"
                       placeholder="e.g. 10000.00"
-                      value={form.excluded_spend_inr}
-                      onChange={(e) => updateField("excluded_spend_inr", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
-                    />
-                  </label>
-                </div>
-              )}
-
-              {form.charge_type === "forex_dcc_fee" && (
-                <>
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">
-                      Foreign Transaction Amount (INR)
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="e.g. 50000.00"
                       value={form.transaction_amount_inr}
                       onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
+                      className={fieldInputClass("transaction_amount_inr", "mono tabular-nums")}
                     />
                   </label>
-                  <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                    <input
-                      type="checkbox"
-                      checked={form.is_dcc_transaction}
-                      onChange={(e) => updateField("is_dcc_transaction", e.target.checked)}
-                    />
-                    Dynamic Currency Conversion (DCC)
-                  </label>
-                </>
-              )}
+                )}
 
-              {form.charge_type === "cash_advance_fee" && (
-                <label className="block text-xs">
-                  <span className="text-[var(--ink-secondary)]">Cash Withdrawal Amount (INR)</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="e.g. 10000.00"
-                    value={form.transaction_amount_inr}
-                    onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
-                    className={`${INPUT_CLASS} mono tabular-nums`}
-                  />
-                </label>
-              )}
+                {form.charge_type === "cashback_cap_exclusion" && (
+                  <div className="space-y-2.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Transaction Spend (INR)</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 25000.00"
+                          value={form.transaction_amount_inr}
+                          onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
+                          className={fieldInputClass("transaction_amount_inr", "mono tabular-nums")}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Merchant Category</span>
+                        <input
+                          type="text"
+                          placeholder="e.g. online, fuel, rent"
+                          value={form.transaction_category}
+                          onChange={(e) => updateField("transaction_category", e.target.value)}
+                          className={fieldInputClass("transaction_category")}
+                        />
+                      </label>
+                    </div>
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">
+                        Prior Cycle Cashback Credited (INR)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 0.00"
+                        value={form.prior_period_cashback_inr}
+                        onChange={(e) => updateField("prior_period_cashback_inr", e.target.value)}
+                        className={`${INPUT_CLASS} mono tabular-nums`}
+                      />
+                    </label>
+                  </div>
+                )}
 
-              {form.charge_type === "cashback_cap_exclusion" && (
-                <div className="space-y-2.5">
+                {form.charge_type === "interest_revolving_charge" && (
+                  <div className="space-y-2.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Revolving Balance (INR)</span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 30000.00"
+                          value={form.outstanding_balance_inr}
+                          onChange={(e) => updateField("outstanding_balance_inr", e.target.value)}
+                          className={fieldInputClass("outstanding_balance_inr", "mono tabular-nums")}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Days Revolved</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={365}
+                          placeholder="e.g. 30"
+                          value={form.revolving_days}
+                          onChange={(e) => updateField("revolving_days", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                    </div>
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">
+                        Previous Statement Paid in Full?
+                      </span>
+                      <select
+                        value={form.previous_cycle_paid_in_full}
+                        onChange={(e) =>
+                          updateField("previous_cycle_paid_in_full", e.target.value)
+                        }
+                        className={INPUT_CLASS}
+                      >
+                        <option value="no">No — Revolving Balance</option>
+                        <option value="yes">Yes — Paid in Full</option>
+                        <option value="unknown">Unknown</option>
+                      </select>
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={form.interest_charged_on_unpaid_taxes_or_penalties}
+                        onChange={(e) =>
+                          updateField(
+                            "interest_charged_on_unpaid_taxes_or_penalties",
+                            e.target.checked,
+                          )
+                        }
+                      />
+                      Interest compounded on unpaid taxes / penalties
+                    </label>
+                  </div>
+                )}
+
+                {form.charge_type === "debit_amc" && (
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Transaction Spend (INR)</span>
+                      <span className="text-[var(--ink-secondary)]">
+                        Annual Spend (INR, optional)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="e.g. 50000.00"
+                        value={form.annual_spend_inr}
+                        onChange={(e) => updateField("annual_spend_inr", e.target.value)}
+                        className={`${INPUT_CLASS} mono tabular-nums`}
+                      />
+                    </label>
+                    <label className="block text-xs">
+                      <span className="text-[var(--ink-secondary)]">
+                        Monthly Avg Balance (INR)
+                      </span>
                       <input
                         type="text"
                         inputMode="decimal"
                         placeholder="e.g. 25000.00"
-                        value={form.transaction_amount_inr}
-                        onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
-                        className={`${INPUT_CLASS} mono tabular-nums`}
-                      />
-                    </label>
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Merchant Category</span>
-                      <input
-                        type="text"
-                        placeholder="e.g. online, fuel, rent"
-                        value={form.transaction_category}
-                        onChange={(e) => updateField("transaction_category", e.target.value)}
-                        className={INPUT_CLASS}
-                      />
-                    </label>
-                  </div>
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">
-                      Prior Cycle Cashback Credited (INR)
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="e.g. 0.00"
-                      value={form.prior_period_cashback_inr}
-                      onChange={(e) => updateField("prior_period_cashback_inr", e.target.value)}
-                      className={`${INPUT_CLASS} mono tabular-nums`}
-                    />
-                  </label>
-                </div>
-              )}
-
-              {form.charge_type === "interest_revolving_charge" && (
-                <div className="space-y-2.5">
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Revolving Balance (INR)</span>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="e.g. 30000.00"
-                        value={form.outstanding_balance_inr}
-                        onChange={(e) => updateField("outstanding_balance_inr", e.target.value)}
-                        className={`${INPUT_CLASS} mono tabular-nums`}
-                      />
-                    </label>
-                    <label className="block text-xs">
-                      <span className="text-[var(--ink-secondary)]">Days Revolved</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        placeholder="e.g. 30"
-                        value={form.revolving_days}
-                        onChange={(e) => updateField("revolving_days", e.target.value)}
+                        value={form.monthly_average_balance_inr}
+                        onChange={(e) =>
+                          updateField("monthly_average_balance_inr", e.target.value)
+                        }
                         className={`${INPUT_CLASS} mono tabular-nums`}
                       />
                     </label>
                   </div>
-                  <label className="block text-xs">
-                    <span className="text-[var(--ink-secondary)]">
-                      Previous Statement Paid in Full?
-                    </span>
-                    <select
-                      value={form.previous_cycle_paid_in_full}
-                      onChange={(e) => updateField("previous_cycle_paid_in_full", e.target.value)}
-                      className={INPUT_CLASS}
-                    >
-                      <option value="no">No — Revolving Balance</option>
-                      <option value="yes">Yes — Paid in Full</option>
-                      <option value="unknown">Unknown</option>
-                    </select>
-                  </label>
-                  <label className="inline-flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                    <input
-                      type="checkbox"
-                      checked={form.interest_charged_on_unpaid_taxes_or_penalties}
-                      onChange={(e) =>
-                        updateField(
-                          "interest_charged_on_unpaid_taxes_or_penalties",
-                          e.target.checked,
-                        )
-                      }
-                    />
-                    Interest compounded on unpaid taxes / penalties
-                  </label>
-                </div>
-              )}
-            </div>
+                )}
 
-            {/* Optional Gemini 4 Carbon Synthesis */}
-            <label className="flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
-              <input
-                type="checkbox"
-                checked={form.include_carbon_synthesis}
-                onChange={(e) => updateField("include_carbon_synthesis", e.target.checked)}
-                className="mt-0.5"
-              />
-              <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 font-medium text-[var(--ink-primary)]">
-                  <Sparkles className="h-3 w-3 text-[var(--ink-secondary)]" />
-                  Include Gemini 4 Carbon Synthesis
-                </span>
-                <span className="block text-[11px] text-[var(--ink-muted)]">
-                  Optional plain-language briefing (~12s); Decimal math is never altered.
-                </span>
+                {form.charge_type === "atm_withdrawal_fee" && (
+                  <div className="space-y-2.5">
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">
+                          Monthly ATM Tx Count
+                        </span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={500}
+                          placeholder="e.g. 6"
+                          value={form.monthly_atm_tx_count}
+                          onChange={(e) => updateField("monthly_atm_tx_count", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">ATM Network Scope</span>
+                        <select
+                          value={form.atm_network_scope}
+                          onChange={(e) =>
+                            updateField(
+                              "atm_network_scope",
+                              e.target.value as FormState["atm_network_scope"],
+                            )
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          <option value="other_bank">Other Bank ATM</option>
+                          <option value="own_bank">Own Bank ATM</option>
+                          <option value="international">International ATM</option>
+                          <option value="any">Any / Unspecified</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">Location Tier</span>
+                        <select
+                          value={form.location_tier}
+                          onChange={(e) =>
+                            updateField(
+                              "location_tier",
+                              e.target.value as FormState["location_tier"],
+                            )
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          <option value="metro">Metro City</option>
+                          <option value="non_metro">Non-Metro City</option>
+                          <option value="any">Any / Unspecified</option>
+                        </select>
+                      </label>
+                      <label className="block text-xs">
+                        <span className="text-[var(--ink-secondary)]">
+                          Withdrawal Amount (INR)
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="optional"
+                          value={form.transaction_amount_inr}
+                          onChange={(e) => updateField("transaction_amount_inr", e.target.value)}
+                          className={`${INPUT_CLASS} mono tabular-nums`}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {form.charge_type === "card_replacement_fee" && (
+                  <p className="text-[11px] text-[var(--ink-secondary)]">
+                    Evaluates the registered bank&apos;s verified physical card replacement /
+                    re-issuance fee plus applicable GST.
+                  </p>
+                )}
               </div>
-            </label>
 
-            {/* Primary High-Contrast Inverted CTA */}
-            <button
-              type="submit"
-              disabled={busy || piiWarning || !form.product_id}
-              className="cta-primary flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40"
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              {busy ? "Running Forensic Audit…" : "Run Forensic Audit"}
-            </button>
+              {/* Gemini 4 Carbon Plain-English Summary Toggle (Default ON) */}
+              <label className="flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={form.include_carbon_synthesis}
+                  onChange={(e) => updateField("include_carbon_synthesis", e.target.checked)}
+                  className="mt-0.5"
+                />
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 font-medium text-[var(--ink-primary)]">
+                    <Sparkles className="h-3 w-3 text-[var(--ink-secondary)]" />
+                    Include Gemini 4 Carbon Plain-English Summary
+                  </span>
+                  <span className="block text-[11px] text-[var(--ink-muted)]">
+                    Surfaces a clear verdict summary at the top; Decimal math is never altered.
+                  </span>
+                </div>
+              </label>
 
-            {/* Subtle 1-Line Privacy Caption */}
-            <p className="text-center text-[11px] text-[var(--ink-muted)]">
-              No PAN, CVV, OTP, or bank logins required. Technical verification — not legal advice.
-            </p>
-          </form>
-        </Panel>
+              {/* Primary High-Contrast Inverted CTA */}
+              <button
+                type="submit"
+                disabled={busy || piiWarning || !form.product_id}
+                className="cta-primary flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40"
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                {busy ? "Running Forensic Audit…" : "Run Forensic Audit"}
+              </button>
 
-        {/* Right (60%): Forensic Verdict & Evidence Panel */}
+              {/* Subtle 1-Line Privacy Caption */}
+              <p className="text-center text-[11px] text-[var(--ink-muted)]">
+                No PAN, CVV, OTP, or bank logins required. Technical verification — not legal
+                advice.
+              </p>
+            </form>
+          </Panel>
+        </div>
+
+        {/* Right (60%): Human-First Verdict & 4-Tab Evidence Workspace */}
         <div className="min-w-0 space-y-4">
           {busy && <div className="top-loading-bar rounded-full no-print" aria-hidden="true" />}
 
           {!result ? (
             <Panel title="Forensic Verdict & Evidence">
               <div className="space-y-4 py-1">
-                {/* Interactive 3D Non-Identifying Contract Pass */}
                 <Contract3DPass product={selectedProduct} />
 
                 <p className="text-xs text-[var(--ink-secondary)]">
-                  Select a verified case in the toolbar above or configure non-identifying parameters
-                  on the left to run a deterministic audit against official bank PDFs.
+                  Identify your Credit or Debit card by its first 6–8 digits, paste a redacted bank
+                  SMS, or pick a verified case above to run a deterministic audit against official
+                  Indian bank PDFs.
                 </p>
 
                 <ol className="grid gap-3 sm:grid-cols-3">
@@ -1294,7 +1612,7 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
                         Pick a verified case or upload an official MITC PDF
                       </p>
                       <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                        Matches exact issuer, card variant, and effective revision window.
+                        Matches exact issuer, Credit/Debit variant, and Master MITC hierarchy.
                       </p>
                     </Tilt3DCard>
                   </li>
@@ -1344,464 +1662,15 @@ export function ChargeVerifierView({ products, presets, onJumpToEvidence }: Prop
               </div>
             </Panel>
           ) : (
-            <div key={result.verification_id} className="space-y-4">
-              {result.is_hypothetical_simulation && <HypotheticalBanner />}
-
-              {/* 1. Top Verdict Strip */}
-              <div className="animate-stagger-1">
-                <Panel
-                  title={
-                    isBenefitResult
-                      ? "Cashback / Benefit Verdict"
-                      : "Contractual Charge Verdict"
-                  }
-                  subtitle={result.abstention_or_status_reason}
-                  actions={<FindingStatusBadge status={result.finding_status} />}
-                >
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <Tilt3DCard
-                      maxTilt={3.5}
-                      liftPx={2}
-                      className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5"
-                    >
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-                        {isBenefitResult
-                          ? "Credited Cashback / Benefit"
-                          : "Billed / Reported Charge"}
-                      </div>
-                      <div className="mt-1.5 mono text-2xl font-semibold text-[var(--ink-primary)] tabular-nums">
-                        {formatInr(result.reported_charge_inr)}
-                      </div>
-                      <div className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                        {isBenefitResult
-                          ? "Benefit credit basis"
-                          : result.tax_included_in_reported
-                            ? "Tax included (GST)"
-                            : "Tax excluded (base)"}
-                      </div>
-                    </Tilt3DCard>
-
-                    <Tilt3DCard
-                      maxTilt={3.5}
-                      liftPx={2}
-                      className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5"
-                    >
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-                        {isBenefitResult
-                          ? "Expected Cashback / Benefit"
-                          : "Expected Contractual Charge"}
-                      </div>
-                      <div className="mt-1.5 mono text-2xl font-semibold text-[var(--ink-primary)] tabular-nums">
-                        {formatInr(
-                          result.expected_charge_compared_inr ??
-                            (result.tax_included_in_reported
-                              ? result.expected_total_charge_inr
-                              : result.expected_base_charge_inr),
-                        )}
-                      </div>
-                      <div className="mt-1 mono text-[11px] text-[var(--ink-secondary)] tabular-nums">
-                        {isBenefitResult
-                          ? "Verified rate & cycle cap"
-                          : `Base ${formatInr(result.expected_base_charge_inr)} + GST ${formatInr(result.expected_gst_inr)}`}
-                      </div>
-                    </Tilt3DCard>
-
-                    <Tilt3DCard
-                      maxTilt={3.5}
-                      liftPx={2}
-                      className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] p-3.5"
-                    >
-                      <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--ink-muted)]">
-                        {isBenefitResult
-                          ? "Cashback / Benefit Difference"
-                          : "Exact Monetary Difference"}
-                      </div>
-                      <div
-                        style={{ color: diffColor }}
-                        className="mt-1.5 mono text-2xl font-semibold tabular-nums"
-                      >
-                        {formatInr(result.monetary_difference_inr, true)}
-                      </div>
-                      <div className="mt-1 mono text-[11px] text-[var(--ink-muted)]">
-                        {isBenefitResult ? "Credited − Expected" : "Reported − Expected"}
-                      </div>
-                    </Tilt3DCard>
-                  </div>
-
-                  {/* Compact Forensic Attributes Strip */}
-                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <AttributePill
-                      label="Financial Impact"
-                      value={result.financial_impact}
-                      tone={impactTone(result.financial_impact)}
-                    />
-                    <AttributePill
-                      label="Confidence"
-                      value={result.confidence}
-                      tone={confidenceTone(result.confidence)}
-                    />
-                    <AttributePill
-                      label="Evidence Quality"
-                      value={result.evidence_quality}
-                      tone={evidenceQualityTone(result.evidence_quality)}
-                    />
-                    <AttributePill
-                      label="Cost Horizon"
-                      value={result.cost_horizon}
-                      tone="neutral"
-                    />
-                  </div>
-
-                  {/* Governing Contract Version Line / Compact 3D Pass */}
-                  {result.applicable_contract_version ? (
-                    <div className="mt-3 space-y-2">
-                      <Contract3DPass
-                        product={selectedProduct}
-                        contractVersion={result.applicable_contract_version}
-                        compact
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <Badge tone={versionMatched ? "emerald" : "amber"}>
-                            {versionMatched
-                              ? result.applicable_contract_version.document_kind
-                              : formatHumanLabel(result.version_match_status)}
-                          </Badge>
-                          <span className="truncate mono text-[11px] text-[var(--ink-muted)] tabular-nums">
-                            {shortHash(result.applicable_contract_version.document_sha256, 12)}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 no-print">
-                          <button
-                            type="button"
-                            disabled={dossierBusy}
-                            onClick={() => void handleDownloadDossierPdf()}
-                            className="cta-primary inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40"
-                          >
-                            <FileDown className="h-3.5 w-3.5" />
-                            {dossierBusy
-                              ? "Generating PDF Dossier…"
-                              : "Download Evidence Dossier (PDF)"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onJumpToEvidence({
-                                documentId: result.applicable_contract_version!.document_id,
-                                pageNumber: result.evidence_references[0]?.page_number ?? 1,
-                              })
-                            }
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
-                          >
-                            Evidence Explorer
-                            <ArrowUpRight className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2 text-xs">
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <Badge tone="amber">
-                          {formatHumanLabel(result.version_match_status)}
-                        </Badge>
-                        <span
-                          style={{ color: "var(--sem-amber-ink)" }}
-                          className="text-[11px]"
-                        >
-                          {result.abstention_or_status_reason}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={dossierBusy}
-                        onClick={() => void handleDownloadDossierPdf()}
-                        className="cta-primary inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40 no-print"
-                      >
-                        <FileDown className="h-3.5 w-3.5" />
-                        {dossierBusy
-                          ? "Generating PDF Dossier…"
-                          : "Download Evidence Dossier (PDF)"}
-                      </button>
-                    </div>
-                  )}
-
-                  {dossierError && (
-                    <div className="mt-3">
-                      <ErrorAlert
-                        message={`Dossier PDF export failed: ${dossierError}`}
-                        onDismiss={() => setDossierError(null)}
-                      />
-                    </div>
-                  )}
-                </Panel>
-              </div>
-
-              {/* 2. Document Exhibit Card (White-Matted PyMuPDF Cropped PNGs) */}
-              {result.evidence_references.length > 0 && (
-                <div className="animate-stagger-2">
-                  <Panel
-                    title={
-                      <span className="inline-flex items-center gap-2">
-                        <BookOpen className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                        Document Exhibit ({result.evidence_references.length})
-                      </span>
-                    }
-                    subtitle="Cropped PDF pixels rendered directly from the registered official schedule"
-                  >
-                    <div className="space-y-3">
-                      {result.evidence_references.map((ref, idx) => {
-                        const cropSrc =
-                          ref.crop_image_url ??
-                          getPageCropUrl(ref.document_id, ref.page_number, {
-                            bbox: ref.quote_bbox,
-                            quote: ref.source_quote,
-                          });
-                        const officialUrl =
-                          ref.source_url ?? result.applicable_contract_version?.source_url;
-                        return (
-                          <div key={`${ref.evidence_id}-${idx}`} className="space-y-2 text-xs">
-                            <CroppedEvidenceImage
-                              src={cropSrc}
-                              alt={`Cropped PDF evidence snippet from page ${ref.page_number}`}
-                              pageNumber={ref.page_number}
-                              bbox={ref.quote_bbox}
-                              sha256={
-                                ref.document_sha256 ??
-                                result.applicable_contract_version?.document_sha256
-                              }
-                              sourceUrl={officialUrl}
-                              matchStrategy={ref.match_strategy}
-                              isApproximateMatch={ref.is_approximate_match}
-                              onClick={() =>
-                                onJumpToEvidence({
-                                  documentId: ref.document_id,
-                                  pageNumber: ref.page_number,
-                                  quote: ref.source_quote,
-                                })
-                              }
-                            />
-                            <div className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2">
-                              <blockquote className="min-w-0 flex-1 border-l-2 border-[var(--border-strong)] pl-2.5 mono text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-                                “{ref.source_quote}”
-                              </blockquote>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onJumpToEvidence({
-                                    documentId: ref.document_id,
-                                    pageNumber: ref.page_number,
-                                    quote: ref.source_quote,
-                                  })
-                                }
-                                className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)] no-print"
-                              >
-                                Inspect PDF Page {ref.page_number}
-                                <ArrowUpRight className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </Panel>
-                </div>
-              )}
-
-              {/* 3. Conflict Badge & Side-by-Side Exhibit */}
-              {result.conflicting_clauses && result.conflicting_clauses.length > 0 && (
-                <div className="animate-stagger-3">
-                  <ConflictingClausesAlert
-                    conflicts={result.conflicting_clauses}
-                    documentId={result.applicable_contract_version?.document_id}
-                    abstained={result.finding_status === "insufficient_evidence"}
-                    onJumpToEvidence={onJumpToEvidence}
-                  />
-                </div>
-              )}
-
-              {/* Missing Information Checklist (Distinct from Discrepancies) */}
-              {result.missing_information.length > 0 && (
-                <div className="animate-stagger-3">
-                  <Panel
-                    style={{ borderColor: "var(--sem-amber-border)" }}
-                    title={
-                      <span
-                        style={{ color: "var(--sem-amber-ink)" }}
-                        className="inline-flex items-center gap-2"
-                      >
-                        <CheckSquare className="h-3.5 w-3.5" />
-                        Missing Information Checklist (Not a Discrepancy)
-                      </span>
-                    }
-                    subtitle="Provide these non-identifying inputs to complete verification"
-                  >
-                    <ul className="space-y-1.5 text-xs text-[var(--ink-primary)]">
-                      {result.missing_information.map((item, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-start gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] px-3 py-2"
-                        >
-                          <AlertTriangle
-                            style={{ color: "var(--sem-amber-ink)" }}
-                            className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </Panel>
-                </div>
-              )}
-
-              {/* 4. Collapsible 3-Tab Compiler & Execution Inspector */}
-              <div className="animate-stagger-4">
-                <ExecutionTransparencyInspector
-                  calculationSteps={result.calculation_steps}
-                  compiledRuleSchema={
-                    result.compiled_rule_schema ?? result.applicable_rule_parameters ?? null
-                  }
-                  rawExtractedRuleJson={result.raw_extracted_rule_json ?? null}
-                  roundingPolicyText={result.rounding_policy.currency_unit_policy}
-                />
-              </div>
-
-              {/* Curated RBI Regulatory Findings */}
-              {result.regulatory_findings.length > 0 && (
-                <Panel
-                  title={
-                    <span className="inline-flex items-center gap-2">
-                      <Scale className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                      Curated RBI Regulatory Findings ({result.regulatory_findings.length})
-                    </span>
-                  }
-                  subtitle="Qualified checks against RBI Master Direction paragraphs — not legal advice"
-                >
-                  <div className="space-y-2.5">
-                    {result.regulatory_findings.map((rf) => (
-                      <div
-                        key={rf.rbi_rule_id}
-                        className="space-y-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 text-xs"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <div className="font-medium text-[var(--ink-primary)]">{rf.title}</div>
-                            <div className="mt-0.5 mono text-[11px] text-[var(--ink-muted)] tabular-nums">
-                              {rf.paragraph_reference} · Effective {rf.effective_date}
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <RegulatoryStatusBadge status={rf.status} />
-                            <Badge tone="neutral">Severity: {rf.severity}</Badge>
-                            <Badge tone="neutral">Certainty: {rf.certainty}</Badge>
-                          </div>
-                        </div>
-                        <p className="leading-relaxed text-[var(--ink-secondary)]">
-                          {rf.rationale}
-                        </p>
-                        <a
-                          href={rf.official_source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-primary)] hover:underline"
-                        >
-                          Official RBI Source ({rf.paragraph_reference})
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    ))}
-                  </div>
-                </Panel>
-              )}
-
-              {/* Optional Gemini 4 Carbon Synthesis */}
-              {(result.carbon_synthesis || result.carbon_synthesis_error) && (
-                <Panel
-                  title={
-                    <span className="inline-flex items-center gap-2">
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--ink-secondary)]" />
-                      Gemini 4 Carbon Synthesis
-                    </span>
-                  }
-                  subtitle={
-                    result.carbon_synthesis
-                      ? `${result.carbon_synthesis.model_id} · Deterministic numbers preserved unmodified`
-                      : undefined
-                  }
-                >
-                  {result.carbon_synthesis_error && !result.carbon_synthesis ? (
-                    <ErrorAlert
-                      message={`Carbon synthesis unavailable (${result.carbon_synthesis_error}). Deterministic figures above are unaffected.`}
-                    />
-                  ) : result.carbon_synthesis ? (
-                    <div className="space-y-3 text-xs">
-                      <p className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-inset)] p-3 leading-relaxed text-[var(--ink-primary)]">
-                        {result.carbon_synthesis.plain_language_assessment}
-                      </p>
-                      {result.carbon_synthesis.reasons.length > 0 && (
-                        <div>
-                          <h4 className="font-medium text-[var(--ink-primary)]">Key Reasons</h4>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-[var(--ink-secondary)]">
-                            {result.carbon_synthesis.reasons.map((r, i) => (
-                              <li key={i}>{r}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {result.carbon_synthesis.relevant_exceptions.length > 0 && (
-                        <div>
-                          <h4 className="font-medium text-[var(--ink-primary)]">
-                            Exceptions &amp; Nuances
-                          </h4>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-[var(--ink-secondary)]">
-                            {result.carbon_synthesis.relevant_exceptions.map((ex, i) => (
-                              <li key={i}>{ex}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {result.carbon_synthesis.missing_evidence.length > 0 && (
-                        <div>
-                          <h4
-                            style={{ color: "var(--sem-amber-ink)" }}
-                            className="font-medium"
-                          >
-                            Missing Evidence
-                          </h4>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-[var(--ink-secondary)]">
-                            {result.carbon_synthesis.missing_evidence.map((me, i) => (
-                              <li key={i}>{me}</li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {result.carbon_synthesis.suggested_clarification_questions.length > 0 && (
-                        <div>
-                          <h4 className="font-medium text-[var(--ink-primary)]">
-                            Suggested Clarification Questions
-                          </h4>
-                          <ul className="mt-1 list-disc space-y-1 pl-5 text-[var(--ink-secondary)]">
-                            {result.carbon_synthesis.suggested_clarification_questions.map(
-                              (q, i) => (
-                                <li key={i}>{q}</li>
-                              ),
-                            )}
-                          </ul>
-                        </div>
-                      )}
-                      <p className="border-t border-[var(--border-hairline)] pt-2 text-[11px] text-[var(--ink-muted)]">
-                        {result.carbon_synthesis.disclaimer}
-                      </p>
-                    </div>
-                  ) : null}
-                </Panel>
-              )}
-
-              {/* Export & Clarification Panel */}
-              <ExportPanel result={result} />
-
-              <p className="text-[11px] text-[var(--ink-muted)]">{result.disclaimer}</p>
-            </div>
+            <VerdictWorkspace
+              result={result}
+              selectedProduct={selectedProduct}
+              dossierBusy={dossierBusy}
+              dossierError={dossierError}
+              onDownloadDossierPdf={() => void handleDownloadDossierPdf()}
+              onDismissDossierError={() => setDossierError(null)}
+              onJumpToEvidence={onJumpToEvidence}
+            />
           )}
         </div>
       </div>

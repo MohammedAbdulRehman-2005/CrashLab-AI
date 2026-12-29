@@ -51,6 +51,9 @@ ALLOWED_UNITS_BY_RULE_TYPE: dict[RuleType, frozenset[UnitKind]] = {
     RuleType.CASHBACK_LIMIT: frozenset({UnitKind.PERCENT, UnitKind.INR}),
     RuleType.TAX_RULE: frozenset({UnitKind.PERCENT}),
     RuleType.DOCUMENT_APPLICABILITY: frozenset({UnitKind.DAYS, UnitKind.BOOLEAN}),
+    RuleType.DEBIT_AMC: frozenset({UnitKind.INR}),
+    RuleType.ATM_WITHDRAWAL_FEE: frozenset({UnitKind.INR, UnitKind.PERCENT, UnitKind.COUNT}),
+    RuleType.CARD_REPLACEMENT_FEE: frozenset({UnitKind.INR}),
 }
 
 _UNIT_MAP: dict[str, UnitKind] = {
@@ -199,6 +202,7 @@ def lower_raw_rule(
         max_fee=parse_decimal_opt(raw.max_fee_inr, "max_fee_inr", issues),
         cap_inr=parse_decimal_opt(raw.cap_inr, "cap_inr", issues),
         dcc_pct=parse_decimal_opt(raw.dcc_markup_percent, "dcc_markup_percent", issues),
+        waiver_mab_inr=parse_decimal_opt(raw.waiver_mab_inr, "waiver_mab_inr", issues),
         unit=parsed_unit,
     )
     eff_range = _resolve_effective_dates(

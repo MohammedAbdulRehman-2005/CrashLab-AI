@@ -48,7 +48,8 @@ class RawExtractedRule(StrictBaseModel):
         description=(
             "One of: joining_fee, renewal_fee, annual_fee_waiver, late_fee_slab, "
             "interest_rate, minimum_amount_due, cash_advance_charge, foreign_transaction_fee, "
-            "cashback_limit, tax_rule, document_applicability."
+            "cashback_limit, tax_rule, document_applicability, debit_amc, "
+            "atm_withdrawal_fee, card_replacement_fee."
         )
     )
     product_scope: str = Field(description="Exact product or variant named by this clause.")
@@ -87,6 +88,10 @@ class RawExtractedRule(StrictBaseModel):
     include_overlimit_amount: bool | None = None
     interest_from_day_one: bool | None = None
     dcc_markup_percent: str | None = None
+    free_tx_limit: int | None = None
+    waiver_mab_inr: str | None = None
+    atm_network_scope: str | None = None
+    location_tier: str | None = None
     category: str | None = None
     tax_name: str | None = None
     slabs: list[RawSlabPayload] = Field(default_factory=list)

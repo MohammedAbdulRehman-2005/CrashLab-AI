@@ -1,0 +1,537 @@
+{
+  "dataset_version": "1.0.0",
+  "description": "Offline Indian Bank Identification Number (BIN/IIN) 6-8 digit prefix catalog covering major Credit & Debit issuers and networks. Public IIN ranges only; zero personal or cardholder data.",
+  "prefixes": [
+    {
+      "prefix": "438628",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum / Millennia",
+      "product_hint": "HDFC Bank Millennia Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "411111",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Test-Safe Demo BIN",
+      "product_hint": "HDFC Bank Millennia Credit Card (Test-Safe BIN)",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437551",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Infinite",
+      "product_hint": "HDFC Bank Infinia Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "485498",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature",
+      "product_hint": "HDFC Bank Regalia / Regalia Gold Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "405958",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature",
+      "product_hint": "HDFC Bank Regalia Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524178",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World / Millennia",
+      "product_hint": "HDFC Bank Millennia Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "526419",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "HDFC Bank Regalia Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652203",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select / UPI Credit",
+      "product_hint": "HDFC Bank RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "362348",
+      "issuer": "HDFC Bank",
+      "card_type": "credit",
+      "network": "Diners",
+      "card_tier": "Club Black / Privilege",
+      "product_hint": "HDFC Bank Diners Club Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "416021",
+      "issuer": "HDFC Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "HDFC Bank EasyShop Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "468792",
+      "issuer": "HDFC Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Millennia Debit",
+      "product_hint": "HDFC Bank Millennia Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524368",
+      "issuer": "HDFC Bank",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "Platinum",
+      "product_hint": "HDFC Bank EasyShop Mastercard Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607094",
+      "issuer": "HDFC Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Premium / Platinum",
+      "product_hint": "HDFC Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652150",
+      "issuer": "HDFC Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "HDFC Bank RuPay Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437748",
+      "issuer": "SBI Card",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "SimplyCLICK SBI Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "472642",
+      "issuer": "SBI Card",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature",
+      "product_hint": "SBI Card PRIME",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "526471",
+      "issuer": "SBI Card",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "SBI Card ELITE",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652855",
+      "issuer": "SBI Card",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select / SimplySAVE",
+      "product_hint": "SBI Card RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "459150",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Global International",
+      "product_hint": "SBI Global International Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "559601",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "Platinum",
+      "product_hint": "SBI Platinum International Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607095",
+      "issuer": "State Bank of India",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Classic / Platinum",
+      "product_hint": "SBI RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "431581",
+      "issuer": "ICICI Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "Amazon Pay ICICI Bank Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437552",
+      "issuer": "ICICI Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum / Signature",
+      "product_hint": "ICICI Bank Coral / Rubyx Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "434677",
+      "issuer": "ICICI Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Infinite",
+      "product_hint": "ICICI Bank Emeralde Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "512966",
+      "issuer": "ICICI Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "ICICI Bank Sapphiro Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652862",
+      "issuer": "ICICI Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Coral RuPay",
+      "product_hint": "ICICI Bank Coral RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "462952",
+      "issuer": "ICICI Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Coral / Platinum",
+      "product_hint": "ICICI Bank Coral Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437553",
+      "issuer": "ICICI Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "ICICI Bank Expressions / Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524168",
+      "issuer": "ICICI Bank",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "Titanium / World",
+      "product_hint": "ICICI Bank Mastercard Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607115",
+      "issuer": "ICICI Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "ICICI Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "451457",
+      "issuer": "Axis Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "Flipkart Axis Bank Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "421428",
+      "issuer": "Axis Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature",
+      "product_hint": "Axis Bank ACE / My Zone Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437554",
+      "issuer": "Axis Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Infinite",
+      "product_hint": "Axis Bank Magnus Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524193",
+      "issuer": "Axis Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "Airtel Axis Bank Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652940",
+      "issuer": "Axis Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select / IndianOil",
+      "product_hint": "Axis Bank IndianOil RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "434256",
+      "issuer": "Axis Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Priority / Prestige",
+      "product_hint": "Axis Bank Priority / Prestige Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "451458",
+      "issuer": "Axis Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "Axis Bank Liberty / Online Rewards Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524194",
+      "issuer": "Axis Bank",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "World / Burgundy",
+      "product_hint": "Axis Bank Burgundy Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607152",
+      "issuer": "Axis Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Axis Bank RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "414767",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "Kotak League / Zen Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "438629",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Signature",
+      "product_hint": "Kotak Royale Signature Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524189",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "Kotak Privy League Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652946",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select",
+      "product_hint": "Kotak RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "414768",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Classic / 811",
+      "product_hint": "Kotak 811 / Classic Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524190",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "debit",
+      "network": "Mastercard",
+      "card_tier": "Platinum",
+      "product_hint": "Kotak Silk / Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607165",
+      "issuer": "Kotak Mahindra Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "Kotak RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437555",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum",
+      "product_hint": "IDFC FIRST Millennia / Classic Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437556",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Infinite / Signature",
+      "product_hint": "IDFC FIRST Select / Wealth Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524195",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "IDFC FIRST Mastercard Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652960",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Power+ / Select",
+      "product_hint": "IDFC FIRST Power+ RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437557",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Classic / Wealth",
+      "product_hint": "IDFC FIRST Visa Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607189",
+      "issuer": "IDFC FIRST Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "IDFC FIRST RuPay Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "454365",
+      "issuer": "Standard Chartered Bank India",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Infinite / Signature",
+      "product_hint": "Standard Chartered Smart / Ultimate Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "524166",
+      "issuer": "Standard Chartered Bank India",
+      "card_type": "credit",
+      "network": "Mastercard",
+      "card_tier": "World",
+      "product_hint": "Standard Chartered Platinum Rewards Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "454366",
+      "issuer": "Standard Chartered Bank India",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Priority",
+      "product_hint": "Standard Chartered Priority Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437558",
+      "issuer": "AU Small Finance Bank",
+      "card_type": "credit",
+      "network": "Visa",
+      "card_tier": "Platinum / Signature",
+      "product_hint": "AU LIT / Zenith / Altura Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "652970",
+      "issuer": "AU Small Finance Bank",
+      "card_type": "credit",
+      "network": "RuPay",
+      "card_tier": "Select",
+      "product_hint": "AU InstaPay / Altura RuPay Credit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "437559",
+      "issuer": "AU Small Finance Bank",
+      "card_type": "debit",
+      "network": "Visa",
+      "card_tier": "Royale / Platinum",
+      "product_hint": "AU Royale / Platinum Debit Card",
+      "country_code": "IN"
+    },
+    {
+      "prefix": "607210",
+      "issuer": "AU Small Finance Bank",
+      "card_type": "debit",
+      "network": "RuPay",
+      "card_tier": "Platinum",
+      "product_hint": "AU RuPay Debit Card",
+      "country_code": "IN"
+    }
+  ]
+}

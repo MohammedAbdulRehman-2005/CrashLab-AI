@@ -15,6 +15,7 @@ from backend.schemas.charge_verification import (
     ChargeTypeSchemaResponse,
     CostHorizon,
 )
+from backend.schemas.common import CardType
 from backend.schemas.rules import RuleType
 
 _FieldKind = Literal["decimal_inr", "date", "integer", "boolean", "string"]
@@ -29,6 +30,9 @@ CHARGE_TYPE_TO_RULE_TYPE: dict[ChargeType, RuleType] = {
     ChargeType.CASH_ADVANCE_FEE: RuleType.CASH_ADVANCE_CHARGE,
     ChargeType.CASHBACK_CAP_EXCLUSION: RuleType.CASHBACK_LIMIT,
     ChargeType.INTEREST_REVOLVING_CHARGE: RuleType.INTEREST_RATE,
+    ChargeType.DEBIT_AMC: RuleType.DEBIT_AMC,
+    ChargeType.ATM_WITHDRAWAL_FEE: RuleType.ATM_WITHDRAWAL_FEE,
+    ChargeType.CARD_REPLACEMENT_FEE: RuleType.CARD_REPLACEMENT_FEE,
 }
 
 CHARGE_TYPE_COST_HORIZON: dict[ChargeType, CostHorizon] = {
@@ -40,6 +44,9 @@ CHARGE_TYPE_COST_HORIZON: dict[ChargeType, CostHorizon] = {
     ChargeType.CASH_ADVANCE_FEE: CostHorizon.ONE_TIME,
     ChargeType.CASHBACK_CAP_EXCLUSION: CostHorizon.MONTHLY_RECURRING,
     ChargeType.INTEREST_REVOLVING_CHARGE: CostHorizon.MONTHLY_RECURRING,
+    ChargeType.DEBIT_AMC: CostHorizon.ANNUAL,
+    ChargeType.ATM_WITHDRAWAL_FEE: CostHorizon.ONE_TIME,
+    ChargeType.CARD_REPLACEMENT_FEE: CostHorizon.ONE_TIME,
 }
 
 CHARGE_TYPE_FINANCIAL_DIRECTION: dict[ChargeType, Literal["charge", "benefit"]] = {
@@ -51,6 +58,23 @@ CHARGE_TYPE_FINANCIAL_DIRECTION: dict[ChargeType, Literal["charge", "benefit"]] 
     ChargeType.CASH_ADVANCE_FEE: "charge",
     ChargeType.CASHBACK_CAP_EXCLUSION: "benefit",
     ChargeType.INTEREST_REVOLVING_CHARGE: "charge",
+    ChargeType.DEBIT_AMC: "charge",
+    ChargeType.ATM_WITHDRAWAL_FEE: "charge",
+    ChargeType.CARD_REPLACEMENT_FEE: "charge",
+}
+
+CHARGE_TYPE_CARD_TYPES: dict[ChargeType, list[CardType]] = {
+    ChargeType.JOINING_FEE: ["credit"],
+    ChargeType.RENEWAL_FEE: ["credit"],
+    ChargeType.ANNUAL_FEE_WAIVER: ["credit"],
+    ChargeType.LATE_PAYMENT_FEE: ["credit"],
+    ChargeType.FOREX_DCC_FEE: ["credit", "debit"],
+    ChargeType.CASH_ADVANCE_FEE: ["credit"],
+    ChargeType.CASHBACK_CAP_EXCLUSION: ["credit"],
+    ChargeType.INTEREST_REVOLVING_CHARGE: ["credit"],
+    ChargeType.DEBIT_AMC: ["debit"],
+    ChargeType.ATM_WITHDRAWAL_FEE: ["debit"],
+    ChargeType.CARD_REPLACEMENT_FEE: ["credit", "debit"],
 }
 
 _COMMON_REPORTED: _FieldSpec = (
@@ -180,6 +204,39 @@ _SCHEMA_SPECS: dict[ChargeType, tuple[str, str, list[_FieldSpec]]] = {
              "Optional: indicate if statement shows interest compounded on unpaid tax/fees (RBI Para 9(b)(ii)).", False, None, None),
         ],
     ),
+    ChargeType.DEBIT_AMC: (
+        "Debit Card Annual Maintenance / Issuance Fee",
+        "Verify debit card annual maintenance or issuance fee, GST, and optional annual spend or MAB waiver eligibility.",
+        [
+            _COMMON_REPORTED, _COMMON_TAX, _COMMON_DATE,
+            ("annual_spend_inr", "Annual Debit Card Spend (INR)", "decimal_inr",
+             "Optional annual POS/online spend for fee waiver checks.", False, "INR", "100000.00"),
+            ("monthly_average_balance_inr", "Monthly Average Balance (MAB) (INR)", "decimal_inr",
+             "Optional savings account MAB for balance-linked AMC waivers.", False, "INR", "25000.00"),
+        ],
+    ),
+    ChargeType.ATM_WITHDRAWAL_FEE: (
+        "ATM Cash Withdrawal Fee (Debit Card)",
+        "Verify debit card ATM withdrawal fee against free monthly allowance, own-bank vs other-bank scope, metro/non-metro tier, and GST.",
+        [
+            _COMMON_REPORTED, _COMMON_TAX, _COMMON_DATE,
+            ("monthly_atm_tx_count", "Monthly ATM Transaction Count", "integer",
+             "Total ATM transactions in the billing month (used to check free monthly allowance).", True, "tx", "6"),
+            ("atm_network_scope", "ATM Network Scope", "string",
+             "Optional: own_bank, other_bank, international, or any.", False, None, "other_bank"),
+            ("location_tier", "City / Location Tier", "string",
+             "Optional: metro, non_metro, or any.", False, None, "metro"),
+            ("transaction_amount_inr", "Withdrawal Amount (INR)", "decimal_inr",
+             "Required only if the schedule specifies a percentage-based ATM fee.", False, "INR", "5000.00"),
+        ],
+    ),
+    ChargeType.CARD_REPLACEMENT_FEE: (
+        "Card Replacement / Re-issuance Fee",
+        "Verify physical credit or debit card replacement or re-issuance fee plus applicable GST.",
+        [
+            _COMMON_REPORTED, _COMMON_TAX, _COMMON_DATE,
+        ],
+    ),
 }
 
 
@@ -201,6 +258,7 @@ def get_charge_type_schema(charge_type: ChargeType) -> ChargeTypeSchemaResponse:
     title, description, specs = _SCHEMA_SPECS[charge_type]
     return ChargeTypeSchemaResponse(
         charge_type=charge_type,
+        card_types=list(CHARGE_TYPE_CARD_TYPES[charge_type]),
         financial_direction=CHARGE_TYPE_FINANCIAL_DIRECTION[charge_type],
         title=title,
         description=description,

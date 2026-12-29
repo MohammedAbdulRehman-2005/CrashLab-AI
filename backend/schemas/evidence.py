@@ -9,6 +9,7 @@ from pydantic import Field
 
 from backend.schemas.common import (
     AcquisitionMethod,
+    CardType,
     ProvenanceKind,
     StrictBaseModel,
 )
@@ -95,6 +96,7 @@ class DocumentRecord(StrictBaseModel):
     issuer: str
     product_name: str
     variant: str | None = None
+    card_type: CardType = "credit"
     document_kind: DocumentKind = DocumentKind.OTHER_CONTRACTUAL
     title: str | None = None
     source_url: str | None = None
@@ -120,6 +122,7 @@ class AcquireUrlRequest(StrictBaseModel):
     issuer: str = Field(min_length=2, max_length=120)
     product_name: str = Field(min_length=2, max_length=160)
     variant: str | None = Field(default=None, max_length=120)
+    card_type: CardType = "credit"
     document_kind: DocumentKind = DocumentKind.MITC
     prefer_playwright: bool = False
     follow_first_pdf_link: bool = False

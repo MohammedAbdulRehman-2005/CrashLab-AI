@@ -11,8 +11,11 @@ import re
 
 from backend.schemas.rules import (
     AnnualFeeWaiverParams,
+    AtmWithdrawalFeeParams,
+    CardReplacementFeeParams,
     CashAdvanceChargeParams,
     CashbackLimitParams,
+    DebitAmcParams,
     FinancialRule,
     ForeignTransactionFeeParams,
     InterestRateParams,
@@ -134,6 +137,23 @@ def _validate_param_bounds(rule: FinancialRule, issues: list[VerificationIssue])
     elif isinstance(p, TaxRuleParams):
         if p.rate_percent < 0 or p.rate_percent > 28:
             issues.append(_err("invalid_tax_rate", "Tax/GST rate outside [0, 28]%."))
+    elif isinstance(p, DebitAmcParams):
+        if p.amount_inr < 0:
+            issues.append(_err("negative_fee", "Negative debit AMC fee."))
+        if p.waiver_spend_threshold_inr is not None and p.waiver_spend_threshold_inr <= 0:
+            issues.append(_err("invalid_threshold", "Debit AMC spend waiver threshold must be > 0."))
+        if p.waiver_mab_threshold_inr is not None and p.waiver_mab_threshold_inr <= 0:
+            issues.append(_err("invalid_threshold", "Debit AMC MAB waiver threshold must be > 0."))
+    elif isinstance(p, AtmWithdrawalFeeParams):
+        if p.fee_per_transaction_inr is not None and p.fee_per_transaction_inr < 0:
+            issues.append(_err("negative_fee", "Negative ATM withdrawal flat fee."))
+        if p.fee_percent is not None and (p.fee_percent < 0 or p.fee_percent > 25):
+            issues.append(_err("invalid_percentage", "ATM withdrawal % outside [0, 25]."))
+        if p.min_fee_inr is not None and p.max_fee_inr is not None and p.min_fee_inr > p.max_fee_inr:
+            issues.append(_err("inverted_bounds", "ATM withdrawal min_fee_inr > max_fee_inr."))
+    elif isinstance(p, CardReplacementFeeParams):
+        if p.amount_inr < 0:
+            issues.append(_err("negative_fee", "Negative card replacement fee."))
 
 
 def validate_rule_semantics_and_bounds(rule: FinancialRule) -> list[VerificationIssue]:

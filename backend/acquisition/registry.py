@@ -40,6 +40,7 @@ class ContractRegistry:
                     issuer TEXT NOT NULL,
                     product_name TEXT NOT NULL,
                     variant TEXT,
+                    card_type TEXT NOT NULL DEFAULT 'credit',
                     document_kind TEXT NOT NULL,
                     source_url TEXT,
                     retrieved_at TEXT NOT NULL,
@@ -73,6 +74,14 @@ class ContractRegistry:
                 CREATE INDEX IF NOT EXISTS idx_reports_doc ON compilation_reports(document_id);
                 """
             )
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(documents)").fetchall()
+            }
+            if "card_type" not in cols:
+                conn.execute(
+                    "ALTER TABLE documents ADD COLUMN card_type TEXT NOT NULL DEFAULT 'credit'"
+                )
 
     def save_document(self, record: DocumentRecord, pages: list[PageEvidence]) -> DocumentRecord:
         """Persist document metadata and per-page evidence transactionally."""
@@ -81,9 +90,9 @@ class ContractRegistry:
                 """
                 INSERT OR REPLACE INTO documents (
                     document_id, document_sha256, issuer, product_name, variant,
-                    document_kind, source_url, retrieved_at, publication_date,
+                    card_type, document_kind, source_url, retrieved_at, publication_date,
                     effective_from, effective_until, acquisition_method, provenance, record_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     record.document_id,
@@ -91,6 +100,7 @@ class ContractRegistry:
                     record.issuer,
                     record.product_name,
                     record.variant,
+                    record.card_type,
                     record.document_kind.value,
                     record.source_url,
                     record.retrieved_at.isoformat(),

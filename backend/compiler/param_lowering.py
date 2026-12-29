@@ -12,8 +12,11 @@ from backend.schemas.common import UnitKind
 from backend.schemas.extraction import RawExtractedRule
 from backend.schemas.rules import (
     AnnualFeeWaiverParams,
+    AtmWithdrawalFeeParams,
+    CardReplacementFeeParams,
     CashAdvanceChargeParams,
     CashbackLimitParams,
+    DebitAmcParams,
     DocumentApplicabilityParams,
     FeeSlab,
     ForeignTransactionFeeParams,
@@ -41,6 +44,7 @@ class ParsedScalars:
     max_fee: Decimal | None
     cap_inr: Decimal | None
     dcc_pct: Decimal | None
+    waiver_mab_inr: Decimal | None
     unit: UnitKind | None
 
 
@@ -254,6 +258,53 @@ def lower_rule_params(
             rate_percent=s.pct,
             applies_to=raw.applicable_products,
             exceptions=raw.exceptions,
+        )
+
+    if rule_type == RuleType.DEBIT_AMC:
+        if s.amt is None:
+            _warn_incomplete(issues, "debit_amc is missing amount_inr.")
+            return None
+        return DebitAmcParams(
+            amount_inr=s.amt,
+            unit=s.unit or UnitKind.INR,
+            waiver_spend_threshold_inr=s.cap_inr,
+            waiver_mab_threshold_inr=s.waiver_mab_inr,
+            gst_applicable=gst_flag,
+        )
+
+    if rule_type == RuleType.ATM_WITHDRAWAL_FEE:
+        if s.amt is None and s.pct is None and s.min_fee is None:
+            _warn_incomplete(
+                issues, "atm_withdrawal_fee is missing fee_per_transaction_inr and fee_percent."
+            )
+            return None
+        raw_scope = (raw.atm_network_scope or "any").strip().lower()
+        scope = (
+            raw_scope
+            if raw_scope in {"any", "own_bank", "other_bank", "international"}
+            else "any"
+        )
+        raw_tier = (raw.location_tier or "any").strip().lower()
+        tier = raw_tier if raw_tier in {"any", "metro", "non_metro"} else "any"
+        return AtmWithdrawalFeeParams(
+            free_transactions_per_month=raw.free_tx_limit,
+            fee_per_transaction_inr=s.amt,
+            fee_percent=s.pct,
+            min_fee_inr=s.min_fee,
+            max_fee_inr=s.max_fee,
+            atm_network_scope=scope,  # type: ignore[arg-type]
+            location_tier=tier,  # type: ignore[arg-type]
+            gst_applicable=gst_flag,
+        )
+
+    if rule_type == RuleType.CARD_REPLACEMENT_FEE:
+        if s.amt is None:
+            _warn_incomplete(issues, "card_replacement_fee is missing amount_inr.")
+            return None
+        return CardReplacementFeeParams(
+            amount_inr=s.amt,
+            unit=s.unit or UnitKind.INR,
+            gst_applicable=gst_flag,
         )
 
     return DocumentApplicabilityParams(

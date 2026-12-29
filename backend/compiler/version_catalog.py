@@ -11,6 +11,7 @@ import re
 from datetime import date
 
 from backend.acquisition.registry import ContractRegistry
+from backend.compiler.normalization import normalize_card_variant, resolve_rule_variant
 from backend.schemas.charge_verification import (
     ContractTimelineResponse,
     ContractVersionSummary,
@@ -135,6 +136,7 @@ def build_version_summary(
         issuer=doc.issuer,
         product_name=doc.product_name,
         variant=doc.variant,
+        card_type=doc.card_type,
         document_kind=doc.document_kind,
         title=doc.title,
         provenance=doc.provenance,
@@ -182,6 +184,7 @@ def list_products(registry: ContractRegistry) -> list[ProductCatalogEntry]:
                 issuer=latest_doc.issuer,
                 product_name=latest_doc.product_name,
                 variant=latest_doc.variant,
+                card_type=latest_doc.card_type,
                 version_count=len(items),
                 has_verified_rules=(verified_total > 0),
                 verified_rule_count=verified_total,
@@ -263,7 +266,30 @@ def get_product_timeline(
         issuer=first.issuer,
         product_name=first.product_name,
         variant=first.variant,
+        card_type=first.card_type,
         versions=versions,
         supersession_edges=edges,
         notes=notes,
+    )
+
+
+def doc_matches_variant_in_rules(
+    registry: ContractRegistry,
+    doc: DocumentRecord,
+    req_variant: str,
+    rule_type: RuleType | None,
+) -> bool:
+    """Return True if a bank-wide schedule (doc.variant is None) has verified rules for req_variant."""
+    rep = best_report_for_document(registry, doc.document_id)
+    if rep is None:
+        return False
+    norm_req = normalize_card_variant(req_variant, issuer=doc.issuer, product_name=doc.product_name)
+    if not norm_req or norm_req == "default":
+        return False
+    return any(
+        vr.rule is not None
+        and vr.verification_status == VerificationStatus.VERIFIED_TEXTUAL_STRUCTURAL
+        and (rule_type is None or vr.rule.rule_type == rule_type)
+        and resolve_rule_variant(vr.rule) == norm_req
+        for vr in rep.rules
     )

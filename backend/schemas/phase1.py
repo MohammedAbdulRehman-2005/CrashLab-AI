@@ -70,7 +70,7 @@ class GeminiIntakeRawPayload(StrictBaseModel):
         description=(
             "One of: joining_fee, renewal_fee, annual_fee_waiver, late_payment_fee, "
             "forex_dcc_fee, cash_advance_fee, cashback_cap_exclusion, interest_revolving_charge, "
-            "or null if uncertain."
+            "debit_amc, atm_withdrawal_fee, card_replacement_fee, or null if uncertain."
         ),
     )
     reported_amount_inr: str | None = Field(

@@ -214,16 +214,15 @@ describe("ChargeVerifierView", () => {
       expect(screen.getByText("Potential Discrepancy")).toBeInTheDocument();
     });
 
+    expect(screen.getByTestId("verdict-headline")).toHaveTextContent("Overcharged by ₹649.00");
     expect(screen.getByText("Billed / Reported Charge")).toBeInTheDocument();
     expect(screen.getByText("Expected Contractual Charge")).toBeInTheDocument();
     expect(screen.getByText("₹1,534.00")).toBeInTheDocument();
     expect(screen.getByText("₹885.00")).toBeInTheDocument();
     expect(screen.getByText("+₹649.00")).toBeInTheDocument();
-    expect(screen.getByText(/slab_lookup/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Para 9\(b\)\(iii\)/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/please clarify the ₹649\.00 difference/i)).toBeInTheDocument();
 
-    // Actual cropped PDF evidence PNG is rendered inline
+    // Default Tab 1 ("Proof & Math") renders cropped PDF evidence PNG and Decimal breakdown
+    expect(screen.getByText(/Matched slab Rs\. 10,001–25,000/i)).toBeInTheDocument();
     const cropImg = screen.getByRole("img", {
       name: /Cropped PDF evidence snippet from page 1/i,
     });
@@ -232,13 +231,7 @@ describe("ChargeVerifierView", () => {
       "/api/registry/documents/doc_sbi_mitc_v2/pages/1/crop?bbox=40.00,120.00,480.00,165.00",
     );
 
-    // Tabbed Compiler & Execution Transparency Inspector tabs work
-    await user.click(screen.getByRole("tab", { name: /Compiled Pydantic Rule/i }));
-    expect(screen.getByText(/"parameters_model": "LateFeeSlabParams"/i)).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: /Raw Gemini JSON/i }));
-    expect(screen.getByText(/"raw_quote": "Rs\. 10,001 to Rs\. 25,000: Rs\. 750"/i)).toBeInTheDocument();
-
-    // Click evidence quote jump button
+    // Click evidence quote jump button on Tab 1
     await user.click(screen.getByRole("button", { name: /Inspect PDF Page 1/i }));
     expect(onJump).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -246,6 +239,21 @@ describe("ChargeVerifierView", () => {
         pageNumber: 1,
       }),
     );
+
+    // Tab 2 ("RBI Checks") renders triggered RBI paragraph
+    await user.click(screen.getByRole("tab", { name: /RBI Checks/i }));
+    expect(screen.getAllByText(/Para 9\(b\)\(iii\)/i).length).toBeGreaterThanOrEqual(1);
+
+    // Tab 3 ("Bank Email Draft") renders clarification draft
+    await user.click(screen.getByRole("tab", { name: /Bank Email Draft/i }));
+    expect(screen.getByText(/please clarify the ₹649\.00 difference/i)).toBeInTheDocument();
+
+    // Tab 4 ("Compiler Trace (Dev)") houses Compiled Pydantic Rule & Raw Gemini JSON
+    await user.click(screen.getByRole("tab", { name: /Compiler Trace \(Dev\)/i }));
+    await user.click(screen.getByRole("tab", { name: /Compiled Pydantic Rule/i }));
+    expect(screen.getByText(/"parameters_model": "LateFeeSlabParams"/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /Raw Gemini JSON/i }));
+    expect(screen.getByText(/"raw_quote": "Rs\. 10,001 to Rs\. 25,000: Rs\. 750"/i)).toBeInTheDocument();
   });
 
   it("renders benefit semantics (never 'charge') for financial_direction='benefit' and non-blocking Document Metadata Warning vs Blocking Rule Conflict", async () => {
@@ -646,5 +654,191 @@ describe("ChargeVerifierView", () => {
       expect(anchorClickSpy).toHaveBeenCalled();
       expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:http://localhost/dossier-test");
     });
+  });
+
+  it("identifies a card from 6–8 digit BIN via POST /api/cards/identify-bin, auto-selects product, and rejects >8 digit PAN pastes", async () => {
+    const user = userEvent.setup();
+    const hdfcProduct: ProductCatalogEntry = {
+      ...MOCK_PRODUCT,
+      product_id: "hdfc-bank__hdfc-bank-millennia-credit-card__millennia",
+      issuer: "HDFC Bank",
+      product_name: "HDFC Bank Millennia Credit Card",
+      variant: "Millennia",
+      card_type: "credit",
+      latest_document_id: "doc_ce5f2a1bfb3f_7acc61",
+    };
+
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.includes("/api/cards/identify-bin")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              bin_prefix: "438628",
+              bin_known: true,
+              issuer: "HDFC Bank",
+              card_type: "credit",
+              network: "Visa",
+              card_tier: "Millennia",
+              product_hint: "HDFC Bank Millennia Credit Card",
+              country_code: "IN",
+              registry_match: true,
+              matched_products: [hdfcProduct],
+              recommended_product_id: hdfcProduct.product_id,
+              recommended_document_id: hdfcProduct.latest_document_id,
+              upload_prompt: null,
+              privacy_note: "BIN prefix only.",
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 404 }));
+    });
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT, hdfcProduct]}
+        presets={[]}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    const binInput = screen.getByLabelText(/First 6 to 8 card digits \(BIN\)/i);
+
+    // Pasting a 16-digit card number immediately warns and never sends PAN to server
+    await user.click(binInput);
+    await user.paste("4111111111111111");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /Enter only the first 6–8 digits \(BIN\) — never a full card number/i,
+    );
+    expect(binInput).toHaveValue("");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Typing a valid 6-digit BIN calls /api/cards/identify-bin and auto-selects HDFC Millennia
+    await user.type(binInput, "438628");
+    await user.click(screen.getByRole("button", { name: /^Identify$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("bin-identified-badge")).toHaveTextContent(
+        /HDFC Bank · Credit · Visa · Millennia/i,
+      );
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/cards/identify-bin",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ bin: "438628" }),
+      }),
+    );
+    expect(screen.getByLabelText(/Card Issuer and Contract/i)).toHaveValue(
+      hdfcProduct.product_id,
+    );
+  });
+
+  it("renders Top Verdict Card headline, top Gemini 4 Carbon summary, hierarchical Master MITC banner, and 4-Tab RBI collapsed toggle", async () => {
+    const user = userEvent.setup();
+    const hierarchicalResp: ChargeVerificationResponse = {
+      ...MOCK_DISCREPANCY_RESP,
+      finding_status: "consistent",
+      reported_charge_inr: "1062.00",
+      expected_base_charge_inr: "900.00",
+      expected_gst_inr: "162.00",
+      expected_total_charge_inr: "1062.00",
+      expected_charge_compared_inr: "1062.00",
+      monetary_difference_inr: "0.00",
+      hierarchical_resolution_note:
+        "Resolved via HDFC Bank Personal Credit Cards (Master MITC) (applies to HDFC Bank Millennia Credit Card)",
+      carbon_synthesis: {
+        plain_language_assessment:
+          "Your ₹1,062.00 late fee matches HDFC Bank's ₹900.00 slab plus 18% GST (₹162.00).",
+        reasons: ["Balance ₹10,001 falls in the ₹10,001–₹25,000 slab."],
+        relevant_exceptions: ["3-day RBI grace period applies if payment clears within 3 days."],
+        missing_evidence: [],
+        suggested_clarification_questions: [],
+        consumer_clarification_request_text:
+          "Dear HDFC Bank Support, kindly confirm slab details from rep_doc_hdfc_internal_99.",
+        disclaimer: "Not legal advice.",
+        model_id: "gemini-4-carbon",
+        api_version: "v1",
+        interaction_id: "int_carbon_1",
+        deterministic_numbers_preserved: true,
+      },
+      regulatory_findings: [
+        MOCK_DISCREPANCY_RESP.regulatory_findings[0],
+        {
+          ...MOCK_DISCREPANCY_RESP.regulatory_findings[0],
+          rbi_rule_id: "RBI_MD_CC_2022_CLOSURE",
+          title: "7-Working-Day Card Closure SLA",
+          paragraph_reference: "Para 9(b)(v)",
+          status: "not_applicable",
+          rationale: "No card closure request was specified in this late fee audit.",
+        },
+        {
+          ...MOCK_DISCREPANCY_RESP.regulatory_findings[0],
+          rbi_rule_id: "RBI_MD_CC_2022_CIC",
+          title: "CIC Past-Due Intimation Notice",
+          paragraph_reference: "Para 9(b)(iv)",
+          status: "insufficient_evidence",
+          rationale: "CIC reporting dates were not supplied.",
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify(hierarchicalResp), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    render(
+      <ChargeVerifierView
+        products={[MOCK_PRODUCT]}
+        presets={[]}
+        onJumpToEvidence={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Run Forensic Audit/i }));
+
+    // Top Verdict Card: Headline + Hierarchical Note + Top Gemini Carbon Summary + Primary Actions
+    await waitFor(() => {
+      expect(screen.getByTestId("verdict-headline")).toHaveTextContent(
+        "Charge Matches Contract — ₹0.00 Difference",
+      );
+    });
+
+    expect(screen.getByTestId("hierarchical-provenance-banner")).toHaveTextContent(
+      /Resolved via HDFC Bank Personal Credit Cards \(Master MITC\)/i,
+    );
+    expect(screen.getByTestId("top-plain-summary")).toHaveTextContent(
+      /Your ₹1,062\.00 late fee matches HDFC Bank's ₹900\.00 slab/i,
+    );
+    expect(
+      screen.getByRole("button", { name: /Copy Bank Clarification Email/i }),
+    ).toBeInTheDocument();
+
+    // Expand details reveals Carbon reasons right inside Top Card
+    await user.click(screen.getByRole("button", { name: /Expand details/i }));
+    expect(screen.getByText(/Balance ₹10,001 falls in the/i)).toBeInTheDocument();
+
+    // Tab 2 ("RBI Checks"): Shows triggered rule only by default, hides 2 non-applicable behind toggle
+    await user.click(screen.getByRole("tab", { name: /RBI Checks/i }));
+    expect(screen.getByText(/3-Day Grace Period Before Reporting Past Due/i)).toBeInTheDocument();
+    expect(screen.queryByText(/7-Working-Day Card Closure SLA/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Show 2 non-applicable RBI checks/i }));
+    expect(screen.getByText(/7-Working-Day Card Closure SLA/i)).toBeInTheDocument();
+    expect(screen.getByText(/CIC Past-Due Intimation Notice/i)).toBeInTheDocument();
+
+    // Tab 3 ("Bank Email Draft"): Raw rep_doc_* internal ID is humanized out
+    await user.click(screen.getByRole("tab", { name: /Bank Email Draft/i }));
+    expect(screen.queryByText(/rep_doc_hdfc_internal_99/i)).not.toBeInTheDocument();
+
+    // Tab 4 ("Compiler Trace (Dev)"): Internal verification_id and SHA-256 live cleanly here
+    await user.click(screen.getByRole("tab", { name: /Compiler Trace \(Dev\)/i }));
+    expect(screen.getByText("ver_001")).toBeInTheDocument();
   });
 });

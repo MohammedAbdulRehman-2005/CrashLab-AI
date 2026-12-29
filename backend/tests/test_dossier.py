@@ -41,7 +41,10 @@ from backend.schemas.common import AcquisitionMethod, ProvenanceKind, RuleOrigin
 from backend.schemas.evidence import DocumentKind
 from backend.schemas.extraction import ExtractionEnvelope, RawExtractedRule
 from backend.schemas.verification import ConflictingClauseFinding
-from backend.services.dossier_pdf import generate_forensic_dossier_pdf
+from backend.services.dossier_pdf import (
+    _humanize_rationale_text,
+    generate_forensic_dossier_pdf,
+)
 from backend.tests.conftest import make_pdf_bytes
 
 
@@ -65,12 +68,19 @@ def _ensure_dossier_router(app: FastAPI) -> FastAPI:
     return app
 
 
-def _extract_full_text(pdf_bytes: bytes) -> tuple[int, int, dict[str, str], str]:
+def _extract_pages_and_text(
+    pdf_bytes: bytes,
+) -> tuple[int, int, dict[str, str], list[str], str]:
     with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
         page_count = len(doc)
         image_count = sum(len(p.get_images()) for p in doc)
         meta = dict(doc.metadata or {})
-        text = "\n".join(p.get_text() for p in doc)
+        page_texts = [p.get_text() for p in doc]
+    return page_count, image_count, meta, page_texts, "\n".join(page_texts)
+
+
+def _extract_full_text(pdf_bytes: bytes) -> tuple[int, int, dict[str, str], str]:
+    page_count, image_count, meta, _, text = _extract_pages_and_text(pdf_bytes)
     return page_count, image_count, meta, text
 
 
@@ -111,10 +121,14 @@ def test_export_dossier_real_hdfc_millennia_preset0() -> None:
     pdf_bytes = resp.content
     assert pdf_bytes.startswith(b"%PDF-")
 
-    page_count, image_count, meta, full_text = _extract_full_text(pdf_bytes)
-    assert page_count >= 1
+    page_count, image_count, meta, page_texts, full_text = _extract_pages_and_text(pdf_bytes)
+    assert 1 <= page_count <= 2
     # Real PyMuPDF cropped PNG image XObject(s) embedded in PDF
     assert image_count >= 1
+    # Executive Verdict plain-English headline appears on Page 1
+    assert "Potential Cashback Shortfall" in page_texts[0]
+    assert "INR 250.00 Below Contract" in page_texts[0]
+    assert "rep_doc_" not in page_texts[0]
 
     # PDF metadata checks
     assert meta.get("author") == "CrashLab AI v3"
@@ -507,3 +521,263 @@ def test_dossier_embeds_conflict_clause_a_and_b_crops_from_synthetic_pdf(
     assert "Page 1" in full_text
     assert "Page 2" in full_text
     assert "not legal advice" in full_text.lower()
+
+
+def _make_rbi_finding(
+    rule_id: str,
+    title: str,
+    para: str,
+    status: RegulatoryFindingStatus,
+    rationale: str,
+) -> RegulatoryFinding:
+    return RegulatoryFinding(
+        rbi_rule_id=rule_id,
+        title=title,
+        paragraph_reference=para,
+        circular_reference="RBI/2022-23/92 DoR.AUT.REC.No.27/24.01.041/2022-23",
+        official_source_url="https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12300",
+        effective_date=date(2022, 7, 1),
+        status=status,
+        severity=RegulatorySeverity.LOW,
+        certainty=RegulatoryCertainty.HIGH
+        if status in (RegulatoryFindingStatus.CONSISTENT, RegulatoryFindingStatus.POTENTIAL_INCONSISTENCY)
+        else RegulatoryCertainty.ABSTAIN,
+        rationale=rationale,
+    )
+
+
+def test_executive_verdict_gemini_summary_on_page1_rbi_filtering_and_id_scrubbing() -> None:
+    """Verify Step 1B upgrades:
+    - Executive Verdict + Gemini Carbon plain-language summary + hierarchical inheritance note on Page 1
+    - 6 non-applicable/insufficient_evidence RBI rules collapsed to 1-line footnote (only triggered cards rendered)
+    - Raw rep_doc_ / doc_ internal IDs in abstention_or_status_reason replaced with human contract title on Page 1
+    """
+    sha_hex = "b8e7729995fc34eef3a1b2c3d4e5f60718293a4b5c6d7e8f9011223344556677"
+
+    class _HierarchicalVerificationResponse(ChargeVerificationResponse):
+        hierarchical_resolution_note: str | None = None
+
+    triggered_rbi = [
+        _make_rbi_finding(
+            "RBI_CC_2022_PARA_9B_V",
+            "Three-Day Past-Due Cushion for Late Payment Charges",
+            "Para 9(b)(v)",
+            RegulatoryFindingStatus.CONSISTENT,
+            "Payment was credited 6 days after due date (outside 3-day cushion); late fee levy is consistent with Para 9(b)(v).",
+        ),
+        _make_rbi_finding(
+            "RBI_CC_2022_PARA_10A",
+            "Minimum Fourteen-Day Statement Payment Window",
+            "Para 10(a)",
+            RegulatoryFindingStatus.CONSISTENT,
+            "Statement date 2026-07-20 to due date 2026-08-09 provides 20 calendar days (>= 14 days).",
+        ),
+    ]
+    non_applicable_titles = [
+        "Billing Cycle One-Time Modification Request",
+        "Credit Information Company Prior Intimation",
+        "Unsolicited Card Issuance Prohibition",
+        "Card Closure Seven Working Days Turnaround",
+        "Non-Capitalization of Unpaid Taxes on Revolving Interest",
+        "Advance Thirty-Day Notice for Tariff Revision",
+    ]
+    skipped_rbi = [
+        _make_rbi_finding(
+            f"RBI_CC_2022_SKIP_{i}",
+            title,
+            f"Para 12({i})",
+            RegulatoryFindingStatus.NOT_APPLICABLE
+            if i % 2 == 0
+            else RegulatoryFindingStatus.INSUFFICIENT_EVIDENCE,
+            "Not triggered for this late fee check.",
+        )
+        for i, title in enumerate(non_applicable_titles, start=1)
+    ]
+
+    carbon_summary = (
+        "Your billed late payment fee of INR 1062.00 matches the HDFC Bank Master MITC schedule "
+        "(INR 900.00 base fee for balances above INR 10000.00 plus 18% GST of INR 162.00)."
+    )
+    verification = _HierarchicalVerificationResponse(
+        verification_id="ver_step1b_exec_01",
+        verified_at=datetime(2026, 8, 16, 9, 15, 0, tzinfo=timezone.utc),
+        charge_type=ChargeType.LATE_PAYMENT_FEE,
+        financial_direction="charge",
+        cost_horizon=CostHorizon.ONE_TIME,
+        is_hypothetical_simulation=False,
+        finding_status=FindingStatus.CONSISTENT,
+        financial_impact=FinancialImpact.NONE,
+        confidence=AssessmentConfidence.HIGH,
+        evidence_quality=EvidenceQuality.VERIFIED_PRIMARY,
+        applicable_contract_version=ContractVersionSummary(
+            document_id="doc_b8e7729995fc_34eef3",
+            report_id="rep_doc_b8e7729995fc_34eef3_99aa11",
+            product_id="hdfc-bank__hdfc-bank-personal-credit-cards-master-mitc",
+            issuer="HDFC Bank",
+            product_name="HDFC Bank Personal Credit Cards Master MITC",
+            document_kind=DocumentKind.MITC,
+            provenance=ProvenanceKind.LIVE_OFFICIAL_FETCH,
+            source_url="https://www.hdfc.bank.in/master-mitc.pdf",
+            document_sha256=sha_hex,
+            effective_from=date(2025, 4, 1),
+            is_verified_report=True,
+            verified_rule_count=12,
+            total_rule_count=12,
+        ),
+        version_match_status=VersionMatchStatus.MATCHED,
+        applicable_rule_id="late_fee_slab_gt_10000_p13",
+        applicable_rule_summary="Late Payment Charge of INR 900.00 + 18% GST for Total Amount Due above INR 10000.00.",
+        expected_base_charge_inr=Decimal("900.00"),
+        expected_gst_inr=Decimal("162.00"),
+        expected_total_charge_inr=Decimal("1062.00"),
+        expected_charge_compared_inr=Decimal("1062.00"),
+        reported_charge_inr=Decimal("1062.00"),
+        tax_included_in_reported=True,
+        monetary_difference_inr=Decimal("0.00"),
+        calculation_steps=[
+            CalculationStep(
+                step="slab_lookup",
+                description="Late Fee Slab Lookup",
+                formula="balance=10001.00 > 10000.00 -> base=900.00",
+                value="900.00",
+                rule_id="late_fee_slab_gt_10000_p13",
+                evidence_ids=["ev_p13"],
+            ),
+            CalculationStep(
+                step="gst_calculation",
+                description="GST 18%",
+                formula="900.00 * 18.00% = 162.00; total = 1062.00",
+                value="1062.00",
+                rule_id="tax_gst_18",
+                evidence_ids=["ev_p13"],
+            ),
+            CalculationStep(
+                step="charge_comparison",
+                description="Charge Comparison",
+                formula="reported(1062.00) - expected(1062.00)",
+                value="0.00",
+                rule_id="late_fee_slab_gt_10000_p13",
+                evidence_ids=["ev_p13"],
+            ),
+        ],
+        evidence_references=[
+            EvidenceReference(
+                evidence_id="ev_p13",
+                document_id="doc_b8e7729995fc_34eef3",
+                document_sha256=sha_hex,
+                page_number=13,
+                source_quote="Statement Balance Above Rs. 10,000: Late Payment Charge Rs. 900 + GST.",
+                source_url="https://www.hdfc.bank.in/master-mitc.pdf",
+                rule_id="late_fee_slab_gt_10000_p13",
+                match_strategy="pymupdf_exact",
+            )
+        ],
+        abstention_or_status_reason=(
+            "Verified in rep_doc_hdfc_mitc_009911 (report_id=rep_doc_hdfc_mitc_009911): "
+            "Reported charge (INR 1062.00) matches expected charge (INR 1062.00) from doc_b8e7729995fc_34eef3."
+        ),
+        regulatory_findings=[*triggered_rbi, *skipped_rbi],
+        carbon_synthesis=CarbonSynthesisOutput(
+            plain_language_assessment=carbon_summary,
+            reasons=[
+                "Statement balance of INR 10001.00 falls in the above-INR 10000.00 late fee tier (INR 900.00 base).",
+                "Standard 18% GST adds INR 162.00, resulting in an exact expected total of INR 1062.00.",
+            ],
+            consumer_clarification_request_text=(
+                "Record of verification: INR 1062.00 matches the applicable HDFC Bank Master MITC schedule."
+            ),
+            disclaimer="Automated evidence-grounded review, not legal advice.",
+            model_id="gemini-4-carbon",
+            api_version="v1",
+            interaction_id="int_step1b_001",
+        ),
+        consumer_clarification_template="Fallback template.",
+        hierarchical_resolution_note=(
+            "Resolved via HDFC Bank Personal Credit Cards Master MITC (applies to HDFC Bank Millennia Credit Card)"
+        ),
+    )
+
+    pdf_bytes = generate_forensic_dossier_pdf(
+        verification,
+        recipient_label="Customer Support — HDFC Bank",
+        registry=None,
+        settings=None,
+    )
+    assert pdf_bytes.startswith(b"%PDF-")
+
+    page_count, image_count, _, page_texts, full_text = _extract_pages_and_text(pdf_bytes)
+    assert 1 <= page_count <= 2
+    assert image_count == 0
+
+    page1_text = page_texts[0]
+    # 1. Plain-English Executive Verdict + Gemini Carbon summary + Hierarchical note on PAGE 1!
+    assert "Charge Matches Contract" in page1_text
+    assert "INR 0.00 Difference" in page1_text
+    assert "Your billed late payment fee of INR 1062.00 matches the HDFC Bank Master MITC schedule" in page1_text
+    assert "Statement balance of INR 10001.00 falls in the above-INR 10000.00 late fee tier" in page1_text
+    assert "Resolved via HDFC Bank Personal Credit Cards Master MITC (applies to HDFC Bank Millennia Credit Card)" in page1_text
+
+    # 2. Raw rep_doc_ internal IDs scrubbed/replaced with human contract title on Page 1!
+    assert "rep_doc_" not in page1_text
+    assert "rep_doc_hdfc_mitc_009911" not in full_text
+    assert "HDFC Bank — HDFC Bank Personal Credit Cards Master MITC" in page1_text
+
+    # 3. Clean RBI Section 04: triggered checks rendered + single-line footnote; 6 non-applicable titles NOT dumped!
+    assert "RBI_CC_2022_PARA_9B_V" in full_text
+    assert "RBI_CC_2022_PARA_10A" in full_text
+    assert "6 additional curated RBI" in full_text
+    for skipped_title in non_applicable_titles:
+        assert skipped_title not in full_text
+
+
+def test_rbi_section_zero_triggered_six_skipped_renders_single_compact_note() -> None:
+    """When all 6 RBI rules are insufficient_evidence/not_applicable, emit 1 compact note (zero empty cards)."""
+    skipped_rbi = [
+        _make_rbi_finding(
+            f"RBI_CC_2022_NA_{i}",
+            f"Non-Applicable Provision Title {i}",
+            f"Para 14({i})",
+            RegulatoryFindingStatus.INSUFFICIENT_EVIDENCE,
+            "Insufficient scenario inputs.",
+        )
+        for i in range(1, 7)
+    ]
+    verification = ChargeVerificationResponse(
+        verification_id="ver_rbi_all_skipped_01",
+        verified_at=datetime(2026, 8, 16, 10, 0, 0, tzinfo=timezone.utc),
+        charge_type=ChargeType.JOINING_FEE,
+        financial_direction="charge",
+        cost_horizon=CostHorizon.FIRST_YEAR,
+        is_hypothetical_simulation=False,
+        finding_status=FindingStatus.INSUFFICIENT_EVIDENCE,
+        financial_impact=FinancialImpact.NONE,
+        confidence=AssessmentConfidence.ABSTAIN,
+        evidence_quality=EvidenceQuality.MISSING,
+        version_match_status=VersionMatchStatus.ABSTAIN_UNKNOWN_HISTORICAL,
+        reported_charge_inr=Decimal("590.00"),
+        tax_included_in_reported=True,
+        abstention_or_status_reason=(
+            "No verified contract version active on 2022-01-15 in rep_doc_legacy_001 "
+            "(report_id=rep_doc_legacy_001) for doc_legacy_999."
+        ),
+        regulatory_findings=skipped_rbi,
+        consumer_clarification_template="Please share the governing schedule.",
+    )
+
+    # Direct helper check: preserves dates and INR numbers while scrubbing internal IDs
+    humanized = _humanize_rationale_text(
+        verification.abstention_or_status_reason, verification
+    )
+    assert "rep_doc_" not in humanized
+    assert "doc_legacy_999" not in humanized
+    assert "2022-01-15" in humanized
+
+    pdf_bytes = generate_forensic_dossier_pdf(verification)
+    assert pdf_bytes.startswith(b"%PDF-")
+    page_count, _, _, page_texts, full_text = _extract_pages_and_text(pdf_bytes)
+    assert page_count == 1
+    assert "Cannot Verify" in page_texts[0]
+    assert "rep_doc_" not in page_texts[0]
+    assert "6 additional curated RBI" in full_text
+    for i in range(1, 7):
+        assert f"Non-Applicable Provision Title {i}" not in full_text

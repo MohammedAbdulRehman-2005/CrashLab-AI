@@ -1,5 +1,6 @@
 import type {
   AcquisitionResponse,
+  BinLookupResponse,
   ChargeType,
   ChargeTypeSchemaResponse,
   ChargeVerificationRequest,
@@ -145,6 +146,14 @@ export function fetchChargeTypeSchema(chargeType: ChargeType): Promise<ChargeTyp
   return fetchJson<ChargeTypeSchemaResponse>(
     `/api/charge-verifier/schema/${encodeURIComponent(chargeType)}`,
   );
+}
+
+export function identifyCardBin(bin: string): Promise<BinLookupResponse> {
+  return fetchJson<BinLookupResponse>("/api/cards/identify-bin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ bin }),
+  });
 }
 
 export function verifyCharge(

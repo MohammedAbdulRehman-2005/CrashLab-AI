@@ -8,10 +8,14 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from backend.compiler.normalization import normalize_card_variant, resolve_rule_variant
 from backend.schemas.rules import (
     AnnualFeeWaiverParams,
+    AtmWithdrawalFeeParams,
+    CardReplacementFeeParams,
     CashAdvanceChargeParams,
     CashbackLimitParams,
+    DebitAmcParams,
     DocumentApplicabilityParams,
     FinancialRule,
     ForeignTransactionFeeParams,
@@ -59,6 +63,9 @@ CONFLICT_DIMENSIONS: dict[RuleType, str] = {
     RuleType.CASHBACK_LIMIT: "cashback_rate_or_cap",
     RuleType.TAX_RULE: "tax_rate_percent",
     RuleType.DOCUMENT_APPLICABILITY: "effective_or_publication_dates",
+    RuleType.DEBIT_AMC: "debit_amc_amount_or_waiver",
+    RuleType.ATM_WITHDRAWAL_FEE: "atm_withdrawal_fee_parameters",
+    RuleType.CARD_REPLACEMENT_FEE: "card_replacement_fee_amount",
 }
 
 
@@ -153,6 +160,15 @@ def summarize_rule_value(r: FinancialRule) -> str:
         return f"cat={p.category}, rate={p.rate_percent}%, cap=INR {p.cap_inr} ({p.period})"
     if isinstance(p, TaxRuleParams):
         return f"{p.tax_name} {p.rate_percent}%"
+    if isinstance(p, DebitAmcParams):
+        return f"INR {p.amount_inr} / {p.billing_cycle_months}m (GST={p.gst_applicable})"
+    if isinstance(p, AtmWithdrawalFeeParams):
+        return (
+            f"free={p.free_transactions_per_month}, flat=INR {p.fee_per_transaction_inr}, "
+            f"pct={p.fee_percent}%, scope={p.atm_network_scope}, tier={p.location_tier}"
+        )
+    if isinstance(p, CardReplacementFeeParams):
+        return f"INR {p.amount_inr} (GST={p.gst_applicable})"
     if isinstance(p, DocumentApplicabilityParams):
         return p.publication_date_text or fmt_effective_window(r)
     return r.summary
@@ -170,3 +186,65 @@ def is_doc_date_statement(rule: FinancialRule) -> bool:
         kw in text
         for kw in ("published", "publication date", "updated on", "version ", "effective date")
     )
+
+
+def conflict_applies_to_query(
+    rule_a: FinancialRule | None,
+    rule_b: FinancialRule | None,
+    rule_type: RuleType,
+    *,
+    transaction_category: str | None = None,
+    variant: str | None = None,
+    atm_network_scope: str | None = None,
+    location_tier: str | None = None,
+    finding_value_a: str = "",
+    finding_value_b: str = "",
+    finding_summary: str = "",
+) -> bool:
+    """Return True when a blocking conflict governs the queried category/variant/ATM scope.
+
+    Fail-closed: returns True unless BOTH conflicting rules provably belong to a
+    different category, card variant, ATM network scope, or location tier than queried.
+    """
+    if rule_type == RuleType.CASHBACK_LIMIT and transaction_category:
+        req_cat = transaction_category.strip().lower()
+        if not (
+            req_cat in finding_value_a.lower()
+            or req_cat in finding_value_b.lower()
+            or req_cat in finding_summary.lower()
+        ):
+            return False
+
+    if rule_a is None or rule_b is None:
+        return True
+
+    if variant and variant.strip():
+        norm_req = normalize_card_variant(
+            variant, issuer=rule_a.issuer, product_name=rule_a.product_name
+        )
+        va, vb = resolve_rule_variant(rule_a), resolve_rule_variant(rule_b)
+        if (
+            norm_req
+            and norm_req != "default"
+            and va != "default"
+            and vb != "default"
+            and va != norm_req
+            and vb != norm_req
+        ):
+            return False
+
+    if (
+        rule_type == RuleType.ATM_WITHDRAWAL_FEE
+        and isinstance(rule_a.parameters, AtmWithdrawalFeeParams)
+        and isinstance(rule_b.parameters, AtmWithdrawalFeeParams)
+    ):
+        if atm_network_scope and atm_network_scope != "any":
+            sa, sb = rule_a.parameters.atm_network_scope, rule_b.parameters.atm_network_scope
+            if sa != "any" and sb != "any" and sa != atm_network_scope and sb != atm_network_scope:
+                return False
+        if location_tier and location_tier != "any":
+            ta, tb = rule_a.parameters.location_tier, rule_b.parameters.location_tier
+            if ta != "any" and tb != "any" and ta != location_tier and tb != location_tier:
+                return False
+
+    return True

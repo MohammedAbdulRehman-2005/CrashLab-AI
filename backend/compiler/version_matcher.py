@@ -14,9 +14,11 @@ from __future__ import annotations
 from datetime import date
 
 from backend.acquisition.registry import ContractRegistry
+from backend.compiler.normalization import normalize_card_variant, resolve_rule_variant
 from backend.compiler.version_catalog import (
     best_report_for_document,
     build_version_summary,
+    doc_matches_variant_in_rules,
     get_product_timeline,
     list_products,
     make_product_id,
@@ -90,6 +92,7 @@ def _check_doc_identity(
     req: ContractVersionMatchRequest,
     doc: DocumentRecord,
     *,
+    registry: ContractRegistry | None = None,
     product_id: str | None = None,
     checked: int = 0,
     check_product: bool = True,
@@ -109,12 +112,17 @@ def _check_doc_identity(
             checked=checked,
         )
     if req.variant is not None and slug_token(req.variant) != slug_token(doc.variant or ""):
-        return _mismatch(
-            req,
-            f"Variant mismatch: requested {req.variant!r} vs registered {doc.variant!r} ({doc.document_id}).",
-            product_id=product_id,
-            checked=checked,
-        )
+        if not (
+            doc.variant is None
+            and registry is not None
+            and doc_matches_variant_in_rules(registry, doc, req.variant, req.rule_type)
+        ):
+            return _mismatch(
+                req,
+                f"Variant mismatch: requested {req.variant!r} vs registered {doc.variant!r} ({doc.document_id}).",
+                product_id=product_id,
+                checked=checked,
+            )
     return None
 
 
@@ -128,7 +136,7 @@ def _resolve_product_candidates(
         pinned = registry.get_document(req.document_id)
         if pinned is None:
             return [], None, _mismatch(req, f"Requested document_id {req.document_id!r} was not found in the registry.")
-        id_err = _check_doc_identity(req, pinned, check_product=True)
+        id_err = _check_doc_identity(req, pinned, registry=registry, check_product=True)
         if id_err is not None:
             return [], None, id_err
         target_pid = make_product_id(pinned.issuer, pinned.product_name, pinned.variant)
@@ -166,7 +174,12 @@ def _resolve_product_candidates(
         )
 
     id_err = _check_doc_identity(
-        req, product_items[0][0], product_id=target_pid, checked=len(product_items), check_product=False
+        req,
+        product_items[0][0],
+        registry=registry,
+        product_id=target_pid,
+        checked=len(product_items),
+        check_product=False,
     )
     if id_err is not None:
         return [], target_pid, id_err
@@ -284,6 +297,23 @@ def match_contract_version(
         )
 
     applicable_rules = _verified_rules_for_type(matched_rep, req.rule_type, as_of)
+    if matched_doc.variant is None and req.variant is not None and req.rule_type is not None:
+        norm_req = normalize_card_variant(
+            req.variant, issuer=matched_doc.issuer, product_name=matched_doc.product_name
+        )
+        var_rules = [r for r in applicable_rules if resolve_rule_variant(r) == norm_req]
+        if not var_rules:
+            return ContractVersionMatchResult(
+                status=VersionMatchStatus.ABSTAIN_UNKNOWN_HISTORICAL,
+                product_id=canonical_pid,
+                as_of_date=as_of,
+                candidate_versions_checked=len(product_items),
+                abstention_reason=(
+                    f"No verified {req.rule_type.value!r} rule for variant {req.variant!r} "
+                    f"is effective on {as_of.isoformat()} in {matched_doc.document_id}."
+                ),
+            )
+        applicable_rules = var_rules
     exceptions_noted = list(
         dict.fromkeys(item for r in applicable_rules for item in (*r.exceptions, *r.prerequisites))
     )

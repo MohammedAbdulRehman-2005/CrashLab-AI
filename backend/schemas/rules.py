@@ -32,6 +32,9 @@ class RuleType(StrEnum):
     CASHBACK_LIMIT = "cashback_limit"
     TAX_RULE = "tax_rule"
     DOCUMENT_APPLICABILITY = "document_applicability"
+    DEBIT_AMC = "debit_amc"
+    ATM_WITHDRAWAL_FEE = "atm_withdrawal_fee"
+    CARD_REPLACEMENT_FEE = "card_replacement_fee"
 
 
 class MetricName(StrEnum):
@@ -234,6 +237,35 @@ class DocumentApplicabilityParams(StrictBaseModel):
     publication_date_text: str | None = None
 
 
+class DebitAmcParams(StrictBaseModel):
+    kind: Literal["debit_amc"] = "debit_amc"
+    amount_inr: StrictDecimal
+    unit: UnitKind = UnitKind.INR
+    billing_cycle_months: int = Field(default=12, ge=1, le=36)
+    waiver_spend_threshold_inr: StrictDecimal | None = None
+    waiver_mab_threshold_inr: StrictDecimal | None = None
+    gst_applicable: bool = True
+
+
+class AtmWithdrawalFeeParams(StrictBaseModel):
+    kind: Literal["atm_withdrawal_fee"] = "atm_withdrawal_fee"
+    free_transactions_per_month: int | None = Field(default=None, ge=0, le=100)
+    fee_per_transaction_inr: StrictDecimal | None = None
+    fee_percent: StrictDecimal | None = None
+    min_fee_inr: StrictDecimal | None = None
+    max_fee_inr: StrictDecimal | None = None
+    atm_network_scope: Literal["any", "own_bank", "other_bank", "international"] = "any"
+    location_tier: Literal["any", "metro", "non_metro"] = "any"
+    gst_applicable: bool = True
+
+
+class CardReplacementFeeParams(StrictBaseModel):
+    kind: Literal["card_replacement_fee"] = "card_replacement_fee"
+    amount_inr: StrictDecimal
+    unit: UnitKind = UnitKind.INR
+    gst_applicable: bool = True
+
+
 RuleParams = Annotated[
     Union[
         JoiningFeeParams,
@@ -247,6 +279,9 @@ RuleParams = Annotated[
         CashbackLimitParams,
         TaxRuleParams,
         DocumentApplicabilityParams,
+        DebitAmcParams,
+        AtmWithdrawalFeeParams,
+        CardReplacementFeeParams,
     ],
     Field(discriminator="kind"),
 ]

@@ -129,9 +129,18 @@ def _build_simulator_context(req: SimulatorRequest) -> EvalContext:
         ctx["excluded_spend_inr"] = str(req.excluded_spend_inr)
     if req.transaction_amount_inr is not None:
         amt_str = str(req.transaction_amount_inr)
+        ctx["transaction_amount_inr"] = amt_str
         ctx["foreign_tx_inr"] = amt_str
         ctx["cash_withdrawal_inr"] = amt_str
         ctx["cashback_spend_inr"] = amt_str
+    if req.monthly_atm_tx_count is not None:
+        ctx["monthly_atm_tx_count"] = req.monthly_atm_tx_count
+    if req.atm_network_scope is not None:
+        ctx["atm_network_scope"] = req.atm_network_scope
+    if req.location_tier is not None:
+        ctx["location_tier"] = req.location_tier
+    if req.monthly_average_balance_inr is not None:
+        ctx["monthly_average_balance_inr"] = str(req.monthly_average_balance_inr)
     if req.transaction_category is not None:
         ctx["transaction_category"] = req.transaction_category
     if req.revolving_days is not None:

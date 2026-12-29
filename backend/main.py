@@ -19,6 +19,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from backend.acquisition.registry import ContractRegistry
 from backend.acquisition.service import EvidenceAcquisitionService
 from backend.api import (
+    cards,
     charge_verifier,
     compiler,
     dossier,
@@ -180,9 +181,12 @@ class PiiInputGuardMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Exempt multimodal redacted intake so JSON payloads reach intake_parser's
-        # deterministic pre-LLM scrub_intake_text() and 5 MiB image cap.
-        if path.rstrip("/") == "/api/charge-verifier/parse-intake":
+        # Exempt multimodal redacted intake (runs deterministic pre-LLM scrub_intake_text())
+        # and safe BIN lookup (enforces strict 6-8 digit HTTP 400 rejection without logging PANs).
+        if path.rstrip("/") in {
+            "/api/charge-verifier/parse-intake",
+            "/api/cards/identify-bin",
+        }:
             await self.app(scope, receive, send)
             return
 
@@ -329,6 +333,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.add_middleware(SecurityHeadersMiddleware, environment=settings.crashlab_env)
 
     app.include_router(health.router)
+    app.include_router(cards.router)
     app.include_router(registry.router)
     app.include_router(compiler.router)
     app.include_router(interpreter.router)

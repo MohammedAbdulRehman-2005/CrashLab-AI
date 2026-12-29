@@ -16,7 +16,7 @@ from backend.acquisition.playwright_fetcher import (
 )
 from backend.acquisition.registry import ContractRegistry
 from backend.config import Settings
-from backend.schemas.common import AcquisitionMethod, ProvenanceKind, utc_now
+from backend.schemas.common import AcquisitionMethod, CardType, ProvenanceKind, utc_now
 from backend.schemas.evidence import (
     AcquireUrlRequest,
     AcquisitionResponse,
@@ -74,6 +74,7 @@ class EvidenceAcquisitionService:
         issuer: str,
         product_name: str,
         variant: str | None = None,
+        card_type: CardType = "credit",
         document_kind: DocumentKind = DocumentKind.OTHER_CONTRACTUAL,
         source_url: str | None = None,
         redirect_chain: list[str] | None = None,
@@ -130,6 +131,7 @@ class EvidenceAcquisitionService:
             issuer=issuer,
             product_name=product_name,
             variant=variant,
+            card_type=card_type,
             document_kind=document_kind,
             title=title_override or safe_meta.title or filename,
             source_url=source_url,
@@ -185,6 +187,7 @@ class EvidenceAcquisitionService:
                         issuer=req.issuer,
                         product_name=req.product_name,
                         variant=req.variant,
+                        card_type=req.card_type,
                         document_kind=req.document_kind,
                         source_url=fetched.final_url,
                         redirect_chain=fetched.redirect_chain,
@@ -281,6 +284,7 @@ class EvidenceAcquisitionService:
                             issuer=req.issuer,
                             product_name=req.product_name,
                             variant=req.variant,
+                            card_type=req.card_type,
                             document_kind=req.document_kind,
                             source_url=fetched.final_url,
                             redirect_chain=fetched.redirect_chain,
@@ -339,6 +343,7 @@ class EvidenceAcquisitionService:
             issuer=req.issuer,
             product_name=req.product_name,
             variant=req.variant,
+            card_type=req.card_type,
             document_kind=pdf_link.classified_kind,
             source_url=fetched.final_url,
             redirect_chain=fetched.redirect_chain,

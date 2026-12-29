@@ -30,6 +30,11 @@ from backend.compiler.eval_cross_border_and_rewards import (
     evaluate_cashback_limit,
     evaluate_foreign_transaction,
 )
+from backend.compiler.eval_debit_fees import (
+    evaluate_atm_withdrawal_fee,
+    evaluate_card_replacement_fee,
+    evaluate_debit_amc,
+)
 from backend.compiler.eval_interest_and_tax import (
     evaluate_interest_rate,
     evaluate_tax_rule,
@@ -48,8 +53,11 @@ from backend.compiler.rule_selector import (
 )
 from backend.schemas.rules import (
     AnnualFeeWaiverParams,
+    AtmWithdrawalFeeParams,
+    CardReplacementFeeParams,
     CashAdvanceChargeParams,
     CashbackLimitParams,
+    DebitAmcParams,
     FinancialRule,
     ForeignTransactionFeeParams,
     InterestRateParams,
@@ -104,6 +112,9 @@ _EVALUATOR_DISPATCH: dict[type[RuleParams], RuleEvaluator] = {
     MinimumAmountDueParams: evaluate_minimum_amount_due,
     CashbackLimitParams: evaluate_cashback_limit,
     TaxRuleParams: evaluate_tax_rule,
+    DebitAmcParams: evaluate_debit_amc,
+    AtmWithdrawalFeeParams: evaluate_atm_withdrawal_fee,
+    CardReplacementFeeParams: evaluate_card_replacement_fee,
 }
 
 

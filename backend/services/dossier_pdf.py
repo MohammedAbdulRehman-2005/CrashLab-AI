@@ -28,6 +28,7 @@ from backend.schemas.charge_verification import (
     EvidenceReference,
     FindingStatus,
     RegulatoryFinding,
+    RegulatoryFindingStatus,
 )
 from backend.schemas.verification import ConflictingClauseFinding
 from backend.security.file_guard import FileValidationError
@@ -77,6 +78,30 @@ DISCLAIMER_TEXT = (
 
 _CROP_URL_PATH_RE = re.compile(r"/api/registry/documents/([^/]+)/pages/(\d+)/crop")
 _RUPEE_RE = re.compile(r"\u20b9\s*")
+
+# Internal report / document / rule ID scrubbers for human-readable rationales
+_PAREN_INTERNAL_ID_RE = re.compile(
+    r"\s*\(\s*(?:(?:report_id|document_id|doc_id|rule_id|evidence_id)\s*[:=]\s*['\"]?[A-Za-z0-9_.-]+['\"]?"
+    r"|(?:rep_doc_|rep_|doc_)[A-Za-z0-9_.-]+)\s*\)",
+    re.IGNORECASE,
+)
+_LABELED_REPORT_ID_RE = re.compile(
+    r"\b(?:compilation\s+)?report(?:_id)?\s*(?:[:=]\s*)?['\"]?(?:rep_doc_[A-Za-z0-9_.-]+|rep_[A-Za-z0-9_.-]{4,})['\"]?",
+    re.IGNORECASE,
+)
+_LABELED_DOC_ID_RE = re.compile(
+    r"\bdocument(?:_id)?\s*(?:[:=]\s*)?['\"]?doc_[A-Za-z0-9_.-]{4,}['\"]?",
+    re.IGNORECASE,
+)
+_LABELED_RULE_ID_RE = re.compile(
+    r"\brule(?:_id)?\s*(?:[:=]\s*)?['\"]?rule_[A-Za-z0-9_.-]{3,}['\"]?",
+    re.IGNORECASE,
+)
+_BARE_REPORT_ID_RE = re.compile(r"\b(?:rep_doc_[A-Za-z0-9_.-]+|rep_[A-Za-z0-9_.-]{6,})\b")
+_BARE_DOC_ID_RE = re.compile(r"\bdoc_[A-Za-z0-9_.-]{4,}\b")
+_BARE_RULE_ID_RE = re.compile(r"\brule_[A-Za-z0-9_.-]{3,}\b")
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?\)])")
+_MULTI_SPACE_RE = re.compile(r" {2,}")
 _UNICODE_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("\r\n", "\n"),
     ("\r", "\n"),
@@ -220,6 +245,135 @@ def _fmt_utc_timestamp(dt: datetime) -> str:
 
 def _human_label(raw: str) -> str:
     return raw.replace("_", " ").strip().title()
+
+
+def _human_contract_title(verification: ChargeVerificationResponse) -> str:
+    """Return a clean human-readable contract name for headlines and rationales."""
+    cv = verification.applicable_contract_version
+    if cv is not None:
+        if cv.issuer and cv.product_name:
+            return f"{cv.issuer} \u2014 {cv.product_name}"
+        if cv.title:
+            return cv.title
+        if cv.product_name:
+            return cv.product_name
+    inherited = getattr(verification, "inherited_master_mitc_document", None)
+    if inherited is not None:
+        iss = getattr(inherited, "issuer", None)
+        pname = getattr(inherited, "product_name", None)
+        if iss and pname:
+            return f"{iss} \u2014 {pname}"
+        if pname:
+            return str(pname)
+    return "the applicable card contract"
+
+
+def _humanize_rationale_text(
+    text: str,
+    verification: ChargeVerificationResponse,
+) -> str:
+    """Replace internal report/document/rule ID jargon with human-readable contract names.
+
+    Strictly preserves all exact Python Decimal INR figures, dates, and percentages verbatim.
+    """
+    if not text:
+        return ""
+    contract_title = _human_contract_title(verification)
+    cleaned = text
+
+    # 1. Strip parenthetical internal IDs like (report_id=rep_doc_...) or (doc_...)
+    cleaned = _PAREN_INTERNAL_ID_RE.sub("", cleaned)
+
+    # 2. Replace labeled internal IDs (report_id=rep_doc_..., document doc_..., rule_id=rule_...)
+    cleaned = _LABELED_REPORT_ID_RE.sub(contract_title, cleaned)
+    cleaned = _LABELED_DOC_ID_RE.sub(contract_title, cleaned)
+    cleaned = _LABELED_RULE_ID_RE.sub("the applicable contract rule", cleaned)
+
+    # 3. Replace bare internal IDs (rep_doc_..., rep_..., doc_..., rule_...)
+    cleaned = _BARE_REPORT_ID_RE.sub(contract_title, cleaned)
+    cleaned = _BARE_DOC_ID_RE.sub(contract_title, cleaned)
+    cleaned = _BARE_RULE_ID_RE.sub("the applicable contract rule", cleaned)
+
+    # 4. Replace exact contract report_id / document_id / rule_id if non-standard prefixes were used
+    cv = verification.applicable_contract_version
+    if cv is not None:
+        if cv.report_id and len(cv.report_id) >= 4 and cv.report_id in cleaned:
+            cleaned = cleaned.replace(cv.report_id, contract_title)
+        if cv.document_id and len(cv.document_id) >= 4 and cv.document_id in cleaned:
+            cleaned = cleaned.replace(cv.document_id, contract_title)
+    if (
+        verification.applicable_rule_id
+        and "_" in verification.applicable_rule_id
+        and len(verification.applicable_rule_id) >= 6
+        and verification.applicable_rule_id in cleaned
+    ):
+        cleaned = cleaned.replace(
+            verification.applicable_rule_id, "the applicable contract rule"
+        )
+
+    # 5. Clean up duplicate articles and stray whitespace/punctuation spacing
+    cleaned = re.sub(r"\bthe\s+the\b", "the", cleaned, flags=re.IGNORECASE)
+    cleaned = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", cleaned)
+    cleaned = _MULTI_SPACE_RE.sub(" ", cleaned)
+    return cleaned.strip()
+
+
+def _build_executive_headline(verification: ChargeVerificationResponse) -> str:
+    """Build a crisp, jargon-free plain-English verdict headline with exact Decimal INR."""
+    is_benefit = verification.financial_direction == "benefit"
+    status = verification.finding_status
+    diff = verification.monetary_difference_inr
+    abs_diff = f"INR {format(abs(diff), 'f')}" if diff is not None else None
+
+    if status == FindingStatus.CONSISTENT:
+        if is_benefit:
+            return "Cashback / Benefit Matches Contract \u2014 INR 0.00 Difference"
+        return "Charge Matches Contract \u2014 INR 0.00 Difference"
+
+    if status == FindingStatus.POTENTIAL_DISCREPANCY:
+        if is_benefit:
+            if diff is not None and diff < Decimal("0"):
+                return f"Potential Cashback Shortfall \u2014 {abs_diff} Below Contract"
+            if diff is not None and diff > Decimal("0"):
+                return f"Potential Excess Cashback Credit \u2014 {abs_diff} Above Contract"
+            return "Potential Cashback / Benefit Discrepancy"
+        if diff is not None and diff > Decimal("0"):
+            return f"Potential Overcharge \u2014 {abs_diff} Above Contract"
+        if diff is not None and diff < Decimal("0"):
+            return f"Charge Below Contract Schedule \u2014 {abs_diff} Below Contract"
+        return "Potential Charge Discrepancy"
+
+    if status == FindingStatus.NOT_APPLICABLE:
+        return "Not Applicable \u2014 Charge Outside Selected Scenario"
+
+    if status == FindingStatus.UNSUPPORTED_SCENARIO:
+        return "Cannot Verify \u2014 Unsupported Scenario Inputs"
+
+    has_blocking = any(
+        c.is_blocking or c.conflict_severity == "blocking_rule_conflict"
+        for c in verification.conflicting_clauses
+    )
+    if has_blocking:
+        return "Cannot Verify \u2014 Conflicting Clauses Detected in Contract"
+    return "Cannot Verify \u2014 Missing Contractual Schedule / Inputs"
+
+
+def _resolve_hierarchical_note(verification: ChargeVerificationResponse) -> str | None:
+    """Safely read optional hierarchical Master MITC inheritance metadata via getattr."""
+    note = getattr(verification, "hierarchical_resolution_note", None)
+    if isinstance(note, str) and note.strip():
+        return _humanize_rationale_text(note.strip(), verification)
+    inherited = getattr(verification, "inherited_master_mitc_document", None)
+    if inherited is not None:
+        master_name = getattr(inherited, "product_name", None) or getattr(inherited, "title", None)
+        primary = getattr(verification, "primary_product_document", None)
+        primary_name = getattr(primary, "product_name", None) if primary is not None else None
+        if master_name:
+            base = f"Resolved via {master_name}"
+            if primary_name and primary_name != master_name:
+                base += f" (applies to {primary_name})"
+            return _humanize_rationale_text(base, verification)
+    return None
 
 
 def _parse_png_dimensions(png_bytes: bytes) -> tuple[int, int] | None:
@@ -729,8 +883,8 @@ def _render_financial_summary(
         ("EVIDENCE QUALITY", _human_label(verification.evidence_quality.value).upper(), COLOR_INK),
         ("COST HORIZON", _human_label(verification.cost_horizon.value).upper(), COLOR_INK),
     ]
-    kpi_h = 32.0
-    canvas.ensure_space(kpi_h + 26.0)
+    kpi_h = 30.0
+    canvas.ensure_space(kpi_h + 20.0)
     col_w = CONTENT_WIDTH / len(kpi_items)
     for idx, (lbl, val, vcol) in enumerate(kpi_items):
         x0 = MARGIN_X + idx * col_w
@@ -744,7 +898,7 @@ def _render_financial_summary(
         canvas._write_line(
             canvas.page,
             x0 + 6.0,
-            canvas.y + 10.5,
+            canvas.y + 10.0,
             lbl,
             font=fonts.sans_bold,
             fontsize=6.4,
@@ -755,39 +909,13 @@ def _render_financial_summary(
         canvas.draw_lines(
             val_lines[:2],
             x=x0 + 6.0,
-            y=canvas.y + 14.0,
+            y=canvas.y + 13.0,
             font=fonts.sans_bold,
             fontsize=7.6 if len(val_lines) == 1 else 6.8,
-            line_height=8.2,
+            line_height=8.0,
             color=vcol,
         )
-    canvas.y += kpi_h + 4.0
-
-    # Status / Abstention Reason Summary Banner
-    reason_lines = _wrap_text(
-        f"Finding Rationale: {verification.abstention_or_status_reason}",
-        fonts.sans,
-        8.0,
-        CONTENT_WIDTH - 14.0,
-    )
-    reason_h = len(reason_lines) * 10.5 + 8.0
-    canvas.ensure_space(reason_h + 4.0)
-    canvas.draw_rect(
-        pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + reason_h),
-        fill=COLOR_WHITE,
-        color=COLOR_BORDER,
-        width=0.6,
-    )
-    canvas.draw_lines(
-        reason_lines,
-        x=MARGIN_X + 7.0,
-        y=canvas.y + 4.2,
-        font=fonts.sans,
-        fontsize=8.0,
-        line_height=10.5,
-        color=COLOR_INK,
-    )
-    canvas.y += reason_h + 6.0
+    canvas.y += kpi_h + 5.0
 
     # Exact Decimal Financial Comparison Table
     if is_benefit:
@@ -858,9 +986,9 @@ def _render_financial_summary(
         )
 
     # Table header
-    tbl_hdr_h = 17.0
-    row_h = 16.5
-    total_tbl_h = tbl_hdr_h + len(rows) * row_h + 14.0
+    tbl_hdr_h = 16.0
+    row_h = 15.5
+    total_tbl_h = tbl_hdr_h + len(rows) * row_h + 13.0
     canvas.ensure_space(total_tbl_h)
 
     hdr_rect = pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + tbl_hdr_h)
@@ -868,22 +996,22 @@ def _render_financial_summary(
     canvas._write_line(
         canvas.page,
         MARGIN_X + 8.0,
-        canvas.y + 11.8,
+        canvas.y + 11.2,
         "FINANCIAL METRIC (EXACT DECIMAL INR)",
         font=fonts.sans_bold,
-        fontsize=7.4,
+        fontsize=7.3,
         color=COLOR_WHITE,
         already_sanitized=True,
     )
     amt_hdr = "EXACT AMOUNT (INR)"
-    ah_w = fonts.sans_bold.text_length(amt_hdr, fontsize=7.4)
+    ah_w = fonts.sans_bold.text_length(amt_hdr, fontsize=7.3)
     canvas._write_line(
         canvas.page,
         A4_WIDTH - MARGIN_X - 8.0 - ah_w,
-        canvas.y + 11.8,
+        canvas.y + 11.2,
         amt_hdr,
         font=fonts.sans_bold,
-        fontsize=7.4,
+        fontsize=7.3,
         color=COLOR_WHITE,
         already_sanitized=True,
     )
@@ -910,21 +1038,21 @@ def _render_financial_summary(
         canvas._write_line(
             canvas.page,
             MARGIN_X + 8.0,
-            canvas.y + 11.5,
+            canvas.y + 10.8,
             label,
             font=lbl_font,
-            fontsize=8.1,
+            fontsize=8.0,
             color=lbl_color,
         )
         v_clean = _sanitize_text(val_str, val_font, scrub_pii=False)
-        vw = val_font.text_length(v_clean, fontsize=8.3)
+        vw = val_font.text_length(v_clean, fontsize=8.2)
         canvas._write_line(
             canvas.page,
             A4_WIDTH - MARGIN_X - 8.0 - vw,
-            canvas.y + 11.5,
+            canvas.y + 10.8,
             v_clean,
             font=val_font,
-            fontsize=8.3,
+            fontsize=8.2,
             color=val_color,
             already_sanitized=True,
         )
@@ -939,16 +1067,181 @@ def _render_financial_summary(
     canvas._write_line(
         canvas.page,
         MARGIN_X + 2.0,
-        canvas.y + 9.5,
+        canvas.y + 9.0,
         rp_txt,
         font=fonts.sans_italic,
-        fontsize=7.0,
+        fontsize=6.9,
         color=COLOR_MUTED,
     )
-    canvas.y += 15.0
+    canvas.y += 14.0
+
+    # Plain-English Executive Verdict & Gemini Summary Card (prominently on Page 1!)
+    _render_executive_verdict_card(canvas, verification)
 
     # Applicable Contract Version Sub-Table
     _render_contract_version_block(canvas, verification.applicable_contract_version, verification)
+
+
+def _render_executive_verdict_card(
+    canvas: _DossierCanvas,
+    verification: ChargeVerificationResponse,
+) -> None:
+    """Render high-readability Executive Verdict & Plain-Language Summary card on Page 1."""
+    fonts = canvas.fonts
+    ink_col, bdr_col, fill_col = _status_palette(verification.finding_status)
+    headline = _build_executive_headline(verification)
+    hier_note = _resolve_hierarchical_note(verification)
+
+    carbon = verification.carbon_synthesis
+    has_carbon = bool(carbon is not None and carbon.plain_language_assessment.strip())
+    source_badge = "EXECUTIVE VERDICT  \u2022  GEMINI SUMMARY" if has_carbon else "EXECUTIVE VERDICT  \u2022  PLAIN-ENGLISH SUMMARY"
+
+    humanized_reason = _humanize_rationale_text(
+        verification.abstention_or_status_reason, verification
+    )
+
+    inner_w = CONTENT_WIDTH - 20.0
+    headline_lines = _wrap_text(headline, fonts.sans_bold, 8.7, inner_w - 155.0)
+    hier_lines = (
+        _wrap_text(f"Contract Resolution: {hier_note}", fonts.sans_bold, 7.6, inner_w)
+        if hier_note
+        else []
+    )
+
+    reason_bullets: list[list[str]] = []
+    basis_lines: list[str] = []
+    if has_carbon and carbon is not None:
+        summary_text = _humanize_rationale_text(
+            carbon.plain_language_assessment.strip(), verification
+        )
+        summary_lines = _wrap_text(summary_text, fonts.sans, 8.0, inner_w)
+        for item in carbon.reasons[:3]:
+            cleaned_item = _humanize_rationale_text(item.strip(), verification)
+            if cleaned_item:
+                reason_bullets.append(
+                    _wrap_text(f"\u2022  {cleaned_item}", fonts.sans, 7.5, inner_w - 6.0)
+                )
+        if humanized_reason and humanized_reason.lower() not in summary_text.lower():
+            basis_lines = _wrap_text(
+                f"Audit Basis: {humanized_reason}", fonts.sans_italic, 7.3, inner_w
+            )
+    else:
+        summary_parts: list[str] = []
+        if humanized_reason:
+            summary_parts.append(humanized_reason)
+        if verification.applicable_rule_summary:
+            human_rule = _humanize_rationale_text(
+                verification.applicable_rule_summary.strip(), verification
+            )
+            if human_rule and human_rule.lower() not in humanized_reason.lower():
+                summary_parts.append(
+                    f"Governing Term ({_human_contract_title(verification)}): {human_rule}"
+                )
+        summary_text = "  ".join(summary_parts) or "Deterministic verification completed."
+        summary_lines = _wrap_text(summary_text, fonts.sans, 8.0, inner_w)
+
+    hdr_h = max(18.5, len(headline_lines) * 10.6 + 7.5)
+    body_h = 8.0
+    if hier_lines:
+        body_h += len(hier_lines) * 9.8 + 3.5
+    body_h += len(summary_lines) * 10.3 + 2.0
+    for b_lines in reason_bullets:
+        body_h += len(b_lines) * 9.5 + 1.5
+    if basis_lines:
+        body_h += len(basis_lines) * 9.2 + 3.0
+    card_h = hdr_h + body_h
+
+    canvas.ensure_space(card_h + 6.0)
+    top = canvas.y
+
+    # Outer card + header + crisp left accent stripe
+    canvas.draw_rect(
+        pymupdf.Rect(MARGIN_X, top, A4_WIDTH - MARGIN_X, top + card_h),
+        fill=COLOR_WHITE,
+        color=bdr_col,
+        width=0.95,
+    )
+    canvas.draw_rect(
+        pymupdf.Rect(MARGIN_X, top, A4_WIDTH - MARGIN_X, top + hdr_h),
+        fill=fill_col,
+        color=bdr_col,
+        width=0.65,
+    )
+    canvas.draw_rect(
+        pymupdf.Rect(MARGIN_X, top, MARGIN_X + 4.0, top + card_h),
+        fill=bdr_col,
+    )
+
+    canvas.draw_lines(
+        headline_lines,
+        x=MARGIN_X + 11.0,
+        y=top + 4.2,
+        font=fonts.sans_bold,
+        fontsize=8.7,
+        line_height=10.6,
+        color=ink_col,
+    )
+    bw = fonts.sans_bold.text_length(source_badge, fontsize=6.5)
+    canvas._write_line(
+        canvas.page,
+        A4_WIDTH - MARGIN_X - 8.0 - bw,
+        top + 11.8,
+        source_badge,
+        font=fonts.sans_bold,
+        fontsize=6.5,
+        color=COLOR_MUTED,
+        already_sanitized=True,
+    )
+
+    cur_y = top + hdr_h + 4.5
+    if hier_lines:
+        cur_y = canvas.draw_lines(
+            hier_lines,
+            x=MARGIN_X + 11.0,
+            y=cur_y,
+            font=fonts.sans_bold,
+            fontsize=7.6,
+            line_height=9.8,
+            color=COLOR_SLATE_BLUE,
+        )
+        cur_y += 3.5
+
+    cur_y = canvas.draw_lines(
+        summary_lines,
+        x=MARGIN_X + 11.0,
+        y=cur_y,
+        font=fonts.sans,
+        fontsize=8.0,
+        line_height=10.3,
+        color=COLOR_INK,
+    )
+    cur_y += 2.0
+
+    for b_lines in reason_bullets:
+        cur_y = canvas.draw_lines(
+            b_lines,
+            x=MARGIN_X + 15.0,
+            y=cur_y,
+            font=fonts.sans,
+            fontsize=7.5,
+            line_height=9.5,
+            color=COLOR_INK,
+        )
+        cur_y += 1.5
+
+    if basis_lines:
+        cur_y += 1.5
+        canvas.draw_lines(
+            basis_lines,
+            x=MARGIN_X + 11.0,
+            y=cur_y,
+            font=fonts.sans_italic,
+            fontsize=7.3,
+            line_height=9.2,
+            color=COLOR_MUTED,
+        )
+
+    canvas.y = top + card_h + 6.0
 
 
 def _render_contract_version_block(
@@ -979,49 +1272,49 @@ def _render_contract_version_block(
                 "Effective Window",
                 f"{eff_from} -> {eff_until}  |  Document Kind: {version.document_kind.value}  |  Provenance: {version.provenance.value}",
             ),
-            (
-                "Document / Report ID",
-                f"{version.document_id}"
-                + (f"  |  Report: {version.report_id}" if version.report_id else ""),
-            ),
+            ("Document ID", version.document_id),
             ("Document SHA-256", version.document_sha256),
         ]
         if version.source_url:
             kv_rows.append(("Official Source URL", version.source_url))
-        if verification.applicable_rule_id:
-            rule_desc = verification.applicable_rule_id
-            if verification.applicable_rule_summary:
-                rule_desc = f"{rule_desc} \u2014 {verification.applicable_rule_summary}"
-            kv_rows.append(("Applicable Rule", rule_desc))
+        if verification.applicable_rule_summary:
+            kv_rows.append(
+                (
+                    "Governing Rule",
+                    _humanize_rationale_text(verification.applicable_rule_summary, verification),
+                )
+            )
+        elif verification.applicable_rule_id:
+            kv_rows.append(("Governing Rule", verification.applicable_rule_id))
 
     # Pre-wrap every row to measure exact height
     prepared: list[tuple[str, list[str], pymupdf.Font, float]] = []
-    block_h = 16.0  # sub-header
+    block_h = 15.5  # sub-header
     for k, v in kv_rows:
-        use_mono = k in {"Document SHA-256", "Document / Report ID"}
+        use_mono = k in {"Document SHA-256", "Document ID"}
         vfont = fonts.mono if use_mono else fonts.sans
-        vsize = 7.3 if use_mono else 7.8
+        vsize = 7.2 if use_mono else 7.6
         wrapped = _wrap_text(v, vfont, vsize, val_w)
         prepared.append((k, wrapped, vfont, vsize))
-        block_h += max(14.5, len(wrapped) * 9.8 + 5.0)
+        block_h += max(13.8, len(wrapped) * 9.4 + 4.5)
 
-    canvas.ensure_space(block_h + 6.0)
-    sub_hdr = pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + 16.0)
+    canvas.ensure_space(block_h + 5.0)
+    sub_hdr = pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + 15.5)
     canvas.draw_rect(sub_hdr, fill=COLOR_SURFACE, color=COLOR_BORDER, width=0.65)
     canvas._write_line(
         canvas.page,
         MARGIN_X + 8.0,
-        canvas.y + 11.2,
+        canvas.y + 10.8,
         "APPLICABLE CONTRACT VERSION & CRYPTOGRAPHIC PROVENANCE",
         font=fonts.sans_bold,
-        fontsize=7.3,
+        fontsize=7.2,
         color=COLOR_NAVY,
         already_sanitized=True,
     )
-    canvas.y += 16.0
+    canvas.y += 15.5
 
     for idx, (k, lines, vfont, vsize) in enumerate(prepared):
-        rh = max(14.5, len(lines) * 9.8 + 5.0)
+        rh = max(13.8, len(lines) * 9.4 + 4.5)
         canvas.ensure_space(rh)
         rect = pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + rh)
         canvas.draw_rect(
@@ -1033,23 +1326,23 @@ def _render_contract_version_block(
         canvas._write_line(
             canvas.page,
             MARGIN_X + 8.0,
-            canvas.y + 10.5,
+            canvas.y + 10.0,
             k,
             font=fonts.sans_bold,
-            fontsize=7.6,
+            fontsize=7.5,
             color=COLOR_MUTED,
         )
         canvas.draw_lines(
             lines,
             x=MARGIN_X + label_w,
-            y=canvas.y + 3.0,
+            y=canvas.y + 2.6,
             font=vfont,
             fontsize=vsize,
-            line_height=9.8,
+            line_height=9.4,
             color=COLOR_INK,
         )
         canvas.y += rh
-    canvas.y += 6.0
+    canvas.y += 5.0
 
 
 def _render_calculation_trace(
@@ -1558,19 +1851,46 @@ def _render_conflict_exhibits(
         canvas.y = top + card_h + 5.0
 
 
+def _rbi_skipped_footnote(skipped_count: int) -> str:
+    verb = "rule was" if skipped_count == 1 else "rules were"
+    return (
+        f"Note: {skipped_count} additional curated RBI Master Direction {verb} "
+        "not applicable or lacked scenario triggers for this check."
+    )
+
+
 def _render_regulatory_findings(
     canvas: _DossierCanvas,
     findings: list[RegulatoryFinding],
+    verification: ChargeVerificationResponse,
 ) -> None:
     fonts = canvas.fonts
     canvas.draw_section_heading(
         "04",
         "Applicable Curated RBI Master Direction Clause(s)",
-        min_body_height=48.0,
+        min_body_height=38.0,
     )
 
-    if not findings:
-        nh = 22.0
+    triggered = [
+        rf
+        for rf in findings
+        if rf.status
+        in (
+            RegulatoryFindingStatus.CONSISTENT,
+            RegulatoryFindingStatus.POTENTIAL_INCONSISTENCY,
+        )
+    ]
+    skipped_count = len(findings) - len(triggered)
+
+    if not triggered:
+        msg = (
+            "No curated RBI Master Direction clauses were triggered for this scenario. "
+            + _rbi_skipped_footnote(skipped_count)
+            if skipped_count > 0
+            else "No curated RBI Master Direction clauses were triggered for this charge type and input set."
+        )
+        msg_lines = _wrap_text(msg, fonts.sans_italic, 7.6, CONTENT_WIDTH - 16.0)
+        nh = max(21.0, len(msg_lines) * 9.8 + 8.0)
         canvas.ensure_space(nh)
         canvas.draw_rect(
             pymupdf.Rect(MARGIN_X, canvas.y, A4_WIDTH - MARGIN_X, canvas.y + nh),
@@ -1578,20 +1898,20 @@ def _render_regulatory_findings(
             color=COLOR_BORDER,
             width=0.6,
         )
-        canvas._write_line(
-            canvas.page,
-            MARGIN_X + 8.0,
-            canvas.y + 14.0,
-            "No curated RBI Master Direction clauses were triggered for this charge type and input set.",
+        canvas.draw_lines(
+            msg_lines,
+            x=MARGIN_X + 8.0,
+            y=canvas.y + 4.5,
             font=fonts.sans_italic,
-            fontsize=7.9,
+            fontsize=7.6,
+            line_height=9.8,
             color=COLOR_MUTED,
         )
         canvas.y += nh + 6.0
         return
 
     inner_w = CONTENT_WIDTH - 16.0
-    for rf in findings:
+    for rf in triggered:
         status_val = rf.status.value
         if status_val == "potential_inconsistency":
             s_ink, s_bdr, s_fill = COLOR_RED_INK, COLOR_RED_BORDER, COLOR_RED_FILL
@@ -1613,7 +1933,8 @@ def _render_regulatory_findings(
             7.0,
             inner_w,
         )
-        rat_lines = _wrap_text(f"Assessment Rationale: {rf.rationale}", fonts.sans, 7.7, inner_w)
+        clean_rationale = _humanize_rationale_text(rf.rationale, verification)
+        rat_lines = _wrap_text(f"Assessment Rationale: {clean_rationale}", fonts.sans, 7.7, inner_w)
 
         hdr_h = max(17.5, len(title_lines) * 10.0 + 7.0)
         body_h = len(ref_lines) * 9.2 + len(rat_lines) * 10.0 + 11.0
@@ -1675,7 +1996,28 @@ def _render_regulatory_findings(
             line_height=10.0,
             color=COLOR_INK,
         )
-        canvas.y = top + card_h + 6.0
+        canvas.y = top + card_h + 5.0
+
+    if skipped_count > 0:
+        fn_lines = _wrap_text(
+            _rbi_skipped_footnote(skipped_count),
+            fonts.sans_italic,
+            7.2,
+            CONTENT_WIDTH - 4.0,
+            scrub_pii=False,
+        )
+        fn_h = len(fn_lines) * 9.2 + 4.0
+        canvas.ensure_space(fn_h)
+        canvas.draw_lines(
+            fn_lines,
+            x=MARGIN_X + 2.0,
+            y=canvas.y,
+            font=fonts.sans_italic,
+            fontsize=7.2,
+            line_height=9.2,
+            color=COLOR_MUTED,
+        )
+        canvas.y += fn_h + 2.0
 
 
 def _render_clarification_draft(
@@ -1700,7 +2042,9 @@ def _render_clarification_draft(
         raw_draft = verification.carbon_synthesis.consumer_clarification_request_text
         source_tag = f"Source: Gemini Carbon Synthesis ({verification.carbon_synthesis.model_id})"
     else:
-        raw_draft = verification.consumer_clarification_template
+        raw_draft = _humanize_rationale_text(
+            verification.consumer_clarification_template, verification
+        )
         source_tag = "Source: Deterministic Evidence-Grounded Template"
 
     # Strictly scrub draft text for sensitive payment/credential tokens
@@ -1781,7 +2125,7 @@ def generate_forensic_dossier_pdf(
         _render_calculation_trace(canvas, verification)
         _render_primary_exhibits(canvas, verification, registry, settings)
         _render_conflict_exhibits(canvas, verification, registry, settings)
-        _render_regulatory_findings(canvas, verification.regulatory_findings)
+        _render_regulatory_findings(canvas, verification.regulatory_findings, verification)
         _render_clarification_draft(canvas, verification, recipient_label)
         canvas.stamp_footers()
 

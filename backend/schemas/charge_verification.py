@@ -14,6 +14,7 @@ from typing import Any, Literal
 from pydantic import Field, field_validator, model_validator
 
 from backend.schemas.common import (
+    CardType,
     ProvenanceKind,
     RuleOrigin,
     StrictBaseModel,
@@ -108,6 +109,7 @@ class ContractVersionSummary(StrictBaseModel):
     issuer: str
     product_name: str
     variant: str | None = None
+    card_type: CardType = "credit"
     document_kind: DocumentKind
     title: str | None = None
     provenance: ProvenanceKind
@@ -190,6 +192,7 @@ class ProductCatalogEntry(StrictBaseModel):
     issuer: str
     product_name: str
     variant: str | None = None
+    card_type: CardType = "credit"
     version_count: int = Field(ge=1)
     has_verified_rules: bool
     verified_rule_count: int = Field(ge=0)
@@ -206,6 +209,7 @@ class ContractTimelineResponse(StrictBaseModel):
     issuer: str
     product_name: str
     variant: str | None = None
+    card_type: CardType = "credit"
     versions: list[ContractVersionSummary] = Field(default_factory=list)
     supersession_edges: list[dict[str, str]] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
@@ -225,6 +229,9 @@ class ChargeType(StrEnum):
     CASH_ADVANCE_FEE = "cash_advance_fee"
     CASHBACK_CAP_EXCLUSION = "cashback_cap_exclusion"
     INTEREST_REVOLVING_CHARGE = "interest_revolving_charge"
+    DEBIT_AMC = "debit_amc"
+    ATM_WITHDRAWAL_FEE = "atm_withdrawal_fee"
+    CARD_REPLACEMENT_FEE = "card_replacement_fee"
 
 
 class RegulatoryFindingStatus(StrEnum):
@@ -434,6 +441,7 @@ class ChargeFieldDescriptor(StrictBaseModel):
 
 class ChargeTypeSchemaResponse(StrictBaseModel):
     charge_type: ChargeType
+    card_types: list[CardType] = Field(default_factory=lambda: ["credit"])
     financial_direction: Literal["charge", "benefit"] = "charge"
     title: str
     description: str
@@ -514,6 +522,10 @@ class ChargeVerificationRequest(StrictBaseModel):
     prior_period_cashback_inr: StrictDecimal | None = None
     previous_cycle_paid_in_full: bool | None = None
     credit_limit_inr: StrictDecimal | None = None
+    monthly_atm_tx_count: int | None = Field(default=None, ge=0, le=500)
+    atm_network_scope: Literal["any", "own_bank", "other_bank", "international"] | None = None
+    location_tier: Literal["any", "metro", "non_metro"] | None = None
+    monthly_average_balance_inr: StrictDecimal | None = None
     notice_days_given: int | None = Field(default=None, ge=0, le=3650)
     interest_charged_on_unpaid_taxes_or_penalties: bool | None = None
     is_hypothetical_simulation: bool = False
@@ -547,6 +559,9 @@ class ChargeVerificationResponse(StrictBaseModel):
     confidence: AssessmentConfidence
     evidence_quality: EvidenceQuality
     applicable_contract_version: ContractVersionSummary | None = None
+    primary_product_document: ContractVersionSummary | None = None
+    inherited_master_mitc_document: ContractVersionSummary | None = None
+    hierarchical_resolution_note: str | None = None
     version_match_status: VersionMatchStatus
     applicable_rule_id: str | None = None
     applicable_rule_summary: str | None = None
@@ -614,6 +629,10 @@ class SimulatorRequest(StrictBaseModel):
     revolving_days: int | None = Field(default=None, ge=0, le=3650)
     prior_period_cashback_inr: StrictDecimal | None = None
     credit_limit_inr: StrictDecimal | None = None
+    monthly_atm_tx_count: int | None = Field(default=None, ge=0, le=500)
+    atm_network_scope: Literal["any", "own_bank", "other_bank", "international"] | None = None
+    location_tier: Literal["any", "metro", "non_metro"] | None = None
+    monthly_average_balance_inr: StrictDecimal | None = None
     previous_cycle_paid_in_full: bool | None = None
     card_membership_year: int | None = Field(default=None, ge=1, le=50)
     is_hypothetical_simulation: bool = True
